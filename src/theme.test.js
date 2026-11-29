@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FONT, RAIL_WIDTH, TEXT_PAIRS, applyTheme, cssVariables, theme } from './theme';
+import { FONT, FONT_SIZE, RADIUS, RAIL_WIDTH, TEXT_PAIRS, applyTheme, cssVariables, theme } from './theme';
 
 const channel = value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 const luminance = hex => {
@@ -13,12 +13,10 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 const lookup = path => path.split('.').reduce((node, key) => node[key], theme);
-// A translucent veil over a white page reads as the white-mixed colour.
-const opaque = hex => (hex.startsWith('rgba') ? '#ffffff' : hex);
 
 describe('theme', () => {
   it.each(TEXT_PAIRS)('$text on $background reaches 4.5:1', ({ text, background, large }) => {
-    const ratio = contrast(opaque(lookup(text)), opaque(lookup(background)));
+    const ratio = contrast(lookup(text), lookup(background));
     expect(ratio).toBeGreaterThanOrEqual(large ? 3 : 4.5);
   });
 
@@ -56,6 +54,8 @@ describe('theme', () => {
     applyTheme(root);
     expect(root.style.getPropertyValue('--rail-width')).toBe(`${RAIL_WIDTH}px`);
     expect(root.style.getPropertyValue('--font')).toBe(FONT);
+    expect(root.style.getPropertyValue('--radius')).toBe(`${RADIUS.panel}px`);
+    expect(root.style.getPropertyValue('--font-size')).toBe(`${FONT_SIZE.body}px`);
   });
 
   it('exposes the shadows and the landing shades as custom properties', () => {
@@ -83,8 +83,38 @@ describe('sources', () => {
     expect(text.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g) ?? []).toEqual([]);
   });
 
+  // A corner is a theme radius, a circle (50%) or a pill (999px, or em on text).
+  it.each(sources)('%s sets no corner radius of its own', path => {
+    const text = readFileSync(path, 'utf8');
+    const literals = [
+      ...text.matchAll(/border-radius:\s*([^;"]+)/g),
+      ...text.matchAll(/borderRadius:\s*([^,}\n]+)/g),
+    ].map(m => m[1].trim()).filter(value => !/^(var\(--radius(-small|-large)?\)|RADIUS\.\w+|50%|999px|0|[\d.]+em)$/.test(value));
+    expect(literals).toEqual([]);
+  });
+
+  // A type size is a theme size, or relative (rem, em, %, clamp) on the landing page and MUI titles.
+  it.each(sources)('%s sets no type size in px of its own', path => {
+    const text = readFileSync(path, 'utf8');
+    const literals = [
+      ...text.matchAll(/font-size:\s*([^;"]+)/g),
+      ...text.matchAll(/fontSize:\s*([^,}\n]+)/g),
+      ...text.matchAll(/\.font = `([^`]+)`/g),
+    ].map(m => m[1].trim()).filter(value => /\d\s*(px)?['`]?$|\d+px/.test(value) && !/^var\(--font-size/.test(value));
+    expect(literals).toEqual([]);
+  });
+
   it.each(sources)('%s names no typeface', path => {
     const text = readFileSync(path, 'utf8');
     expect(text.match(/Barlow|Arial|Helvetica|Roboto|system-ui|sans-serif|monospace/g) ?? []).toEqual([]);
+  });
+});
+
+describe('index.html', () => {
+  const html = readFileSync('index.html', 'utf8');
+
+  it('draws the loading page in the theme page colour, the spinner in the accent', () => {
+    const colours = new Set(html.match(/#[0-9a-fA-F]{6}\b/g));
+    expect(colours).toEqual(new Set([theme.page, theme.accent]));
   });
 });

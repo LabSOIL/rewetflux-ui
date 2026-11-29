@@ -206,8 +206,8 @@ describe('SidePanel.css', () => {
     expect(rule('.depth-stop')).toMatch(/height:\s*28px/);
   });
 
-  it('sets the gauge and chamber labels at the rail button 12px size', () => {
-    expect(rule('.slot-label')).toMatch(/font-size:\s*12px/);
+  it('sets the gauge and chamber labels at the rail button size, the theme default', () => {
+    expect(rule('.slot-label')).toMatch(/font-size:\s*var\(--font-size\)/);
   });
 
   it('anchors the popup 115px above the bottom when the date bar shows, and 45px when it does not', () => {
@@ -225,13 +225,13 @@ describe('SidePanel.css', () => {
     expect(rule('.popup.info-popup')).toMatch(/text-align:\s*left/);
   });
 
-  it('sets the info popup text at the panels 12px scale with a 1.5 line height', () => {
-    expect(rule('.popup.info-popup')).toMatch(/font-size:\s*12px/);
+  it('sets the info popup text at the theme default size with a 1.5 line height', () => {
+    expect(rule('.popup.info-popup')).toMatch(/font-size:\s*var\(--font-size\)/);
     expect(rule('.popup.info-popup')).toMatch(/line-height:\s*1\.5/);
   });
 
-  it('sets the info headings at 12px, weight 600, in the muted colour', () => {
-    expect(rule('.popup.info-popup .info-heading')).toMatch(/font-size:\s*12px/);
+  it('sets the info headings at the theme default size, weight 600, in the muted colour', () => {
+    expect(rule('.popup.info-popup .info-heading')).toMatch(/font-size:\s*var\(--font-size\)/);
     expect(rule('.popup.info-popup .info-heading')).toMatch(/font-weight:\s*600/);
     expect(rule('.popup.info-popup .info-heading')).toMatch(/color:\s*var\(--muted\)/);
   });

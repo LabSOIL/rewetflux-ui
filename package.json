@@ -21,7 +21,6 @@
     "chroma-js": "^3.1.2",
     "leaflet": "^1.9.4",
     "leaflet-tilelayer-swiss": "^2.3.0",
-    "leaflet.awesome-markers": "^2.0.5",
     "proj4": "^2.17.0",
     "proj4js-definitions": "^0.1.0",
     "react": "19.2.5",
@@ -29,8 +28,7 @@
     "react-leaflet": "5.0.0",
     "react-leaflet-cluster": "^2.1.0",
     "react-router-dom": "7.18.6",
-    "three": "0.186.1",
-    "uplot": "^1.6.32"
+    "three": "0.186.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

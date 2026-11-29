@@ -4,13 +4,9 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="minimum-scale=1, initial-scale=1, width=device-width, shrink-to-fit=no" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#2a2a2a" />
     <link rel="manifest" href="./manifest.json" />
     <link rel="shortcut icon" href="./favicon.ico" />
-    <link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -21,10 +17,12 @@
 
     <title>RewetFlux</title>
     <style>
+        /* Drawn before the app's theme loads, so the page and spinner colours are written here:
+           the theme's page and accent colours, which a test holds them to. */
         body {
             margin: 0;
             padding: 0;
-            font-family: sans-serif;
+            background-color: #2a2a2a;
         }
 
         .loader-container {
@@ -37,7 +35,7 @@
             bottom: 0;
             left: 0;
             right: 0;
-            background-color: #fafafa;
+            background-color: #2a2a2a;
         }
 
         /* CSS Spinner from https://projects.lukehaas.me/css-loaders/ */
@@ -49,7 +47,7 @@
         }
 
         .loader {
-            color: #283593;
+            color: #009da9;
             font-size: 11px;
             text-indent: -99999em;
             margin: 55px auto;
@@ -71,7 +69,7 @@
         .loader:before {
             width: 5.2em;
             height: 10.2em;
-            background: #fafafa;
+            background: #2a2a2a;
             border-radius: 10.2em 0 0 10.2em;
             top: -0.1em;
             left: -0.1em;
@@ -84,7 +82,7 @@
         .loader:after {
             width: 5.2em;
             height: 10.2em;
-            background: #fafafa;
+            background: #2a2a2a;
             border-radius: 0 10.2em 10.2em 0;
             top: -0.1em;
             left: 5.1em;
@@ -92,24 +90,6 @@
             transform-origin: 0px 5.1em;
             -webkit-animation: load2 2s infinite ease;
             animation: load2 2s infinite ease;
-        }
-
-        .logo {
-            display: flex;
-            align-items: center;
-            padding: 0 16px;
-
-        }
-
-        .logo img {
-            max-height: 40px;
-            /* Adjust the size of your logo */
-            max-width: 10%;
-            /* Ensure the logo scales properly */
-        }
-
-        .sr-only {
-            display: none;
         }
 
         @-webkit-keyframes load2 {
@@ -136,8 +116,6 @@
             }
         }
     </style>
-    <link rel="preconnect" href="https://fonts.gstatic.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet" />
 
 </head>
 

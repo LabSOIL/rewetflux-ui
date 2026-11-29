@@ -244,7 +244,7 @@
 
 .landing-credit {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--font-size-small);
   color: color-mix(in srgb, var(--white) 55%, transparent);
 }
 
@@ -302,7 +302,7 @@
   /* Its layout follows the card's width (container queries) rather than the window's. */
   container-type: inline-size;
   color: var(--text);
-  border-radius: 10px;
+  border-radius: var(--radius-large);
   box-shadow: var(--shadow-overlay);
   /* The opening animation scales it from its top left corner, out of the card that opened it. */
   transform-origin: 0 0;
@@ -430,7 +430,7 @@
 .landing-overlay-measures div {
   padding: 0.8em 1em;
   background: var(--button);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .landing-overlay-measures dt {

@@ -8,6 +8,22 @@ export const RAIL_WIDTH = 100;
 export const FONT = "'Barlow', sans-serif";
 
 /**
+ * The corner radii in px, set as `--radius-small`, `--radius` and `--radius-large`: small for
+ * labels and tooltips, the default for every panel and control on the map, large for the
+ * project overlay. Circles and pills keep their own shape.
+ */
+export const RADIUS = { small: 3, panel: 5, large: 10 };
+
+/**
+ * The type sizes of the map interface in px, set as `--font-size-tiny`, `--font-size-small`,
+ * `--font-size`, `--font-size-large` and `--font-size-glyph`: tiny for the selection under a rail
+ * label, small for notes, legend labels and attributions, the default for labels and panel text,
+ * large for a message on the empty scene, glyph for the symbols on the view controls. The landing
+ * page sets its own sizes in rem, scaled to the window.
+ */
+export const FONT_SIZE = { tiny: 10, small: 11, body: 12, large: 14, glyph: 18 };
+
+/**
  * The colours and shadows of the interface, the only place any is written. Components read
  * them from here: JavaScript styles import `theme`, and CSS reads the custom properties that
  * `applyTheme` sets on the document root (`--panel`, `--text`, `--shadow-panel`, ...). A shade
@@ -50,22 +66,6 @@ export const theme = {
   textShadow: '0 2px 10px rgba(0, 0, 0, 0.6)',
   // An area on the map with no value to colour it by.
   noData: '#000000',
-  chart: {
-    series: [
-      '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd',
-      '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
-    ],
-    co2: '#d62728',
-    ch4: '#2ca02c',
-    axis: '#333333',
-    grid: 'rgba(0,0,0,0.1)',
-    loadingText: '#595959',
-    loadingVeil: 'rgba(255,255,255,0.6)',
-    tooltipBackground: 'rgba(0,0,0,0.85)',
-    tooltipText: '#ffffff',
-    tooltipShadow: '0 2px 8px rgba(0,0,0,0.3)',
-    pointFill: '#ffffff',
-  },
   // The colour scales of the measured variables, low to high.
   scales: {
     redox: ['#2166ac', '#67a9cf', '#d1e5f0', '#f7f7f7', '#fddbc7', '#ef8a62', '#b2182b'],
@@ -112,7 +112,6 @@ export const TEXT_PAIRS = [
   { text: 'muted', background: 'depthSection' },
   { text: 'textStrong', background: 'depthSection' },
   { text: 'accentText', background: 'depthSection' },
-  { text: 'chart.loadingText', background: 'chart.loadingVeil' },
 ];
 
 const kebab = name => name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
@@ -128,4 +127,12 @@ export const applyTheme = (root = document.documentElement) => {
   Object.entries(cssVariables()).forEach(([name, value]) => root.style.setProperty(name, value));
   root.style.setProperty('--rail-width', `${RAIL_WIDTH}px`);
   root.style.setProperty('--font', FONT);
+  root.style.setProperty('--radius-small', `${RADIUS.small}px`);
+  root.style.setProperty('--radius', `${RADIUS.panel}px`);
+  root.style.setProperty('--radius-large', `${RADIUS.large}px`);
+  root.style.setProperty('--font-size-tiny', `${FONT_SIZE.tiny}px`);
+  root.style.setProperty('--font-size-small', `${FONT_SIZE.small}px`);
+  root.style.setProperty('--font-size', `${FONT_SIZE.body}px`);
+  root.style.setProperty('--font-size-large', `${FONT_SIZE.large}px`);
+  root.style.setProperty('--font-size-glyph', `${FONT_SIZE.glyph}px`);
 };

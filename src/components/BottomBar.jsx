@@ -1,7 +1,7 @@
 import Slider from '@mui/material/Slider';
 import { useSelection } from '../contexts/SelectionContext';
 import { hasDateBar, isLogger, labelStops } from '../utils/stops';
-import { RAIL_WIDTH, theme } from '../theme';
+import { FONT_SIZE, RADIUS, RAIL_WIDTH, theme } from '../theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -77,7 +77,7 @@ function sliderSx(marks, value) {
     '& .MuiSlider-thumb': { backgroundColor: theme.accent, border: `2px solid ${theme.active}` },
     '& .MuiSlider-thumb:focus, & .MuiSlider-thumb:active, & .MuiSlider-thumb:hover': { boxShadow: 'none' },
     '& .MuiSlider-mark': { backgroundColor: theme.button },
-    '& .MuiSlider-markLabel': { color: theme.muted, fontSize: '12px' },
+    '& .MuiSlider-markLabel': { color: theme.muted, fontSize: FONT_SIZE.body },
     ...perStop,
     [`& .MuiSlider-markLabel[data-index="${selected}"]`]: { color: theme.accentText, fontWeight: 'bold' },
   };
@@ -97,7 +97,7 @@ const bottomBarStyle = {
   zIndex: '1000',
   boxSizing: 'border-box',
   overflow: 'hidden',
-  borderRadius: '10px',
+  borderRadius: RADIUS.panel,
 };
 
 const dateStyle = {
