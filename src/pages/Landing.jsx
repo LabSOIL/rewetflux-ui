@@ -7,7 +7,7 @@ import SitePreview from './SitePreview';
 import ProjectOverlay from './ProjectOverlay';
 import { FUNDERS } from './partners';
 import { COPY } from '../copy';
-import { canAnimate, expandToWindow } from './expand';
+import { animates, expandToWindow, prefersReducedMotion } from './expand';
 import './Landing.css';
 
 /**
@@ -39,7 +39,7 @@ function useBackgroundVideo() {
   };
 
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (prefersReducedMotion()) return undefined;
     if (document.readyState === 'complete') {
       play();
       return undefined;
@@ -79,12 +79,13 @@ export default function Landing() {
   const [aboutFrom, setAboutFrom] = useState(null);
   const closeAbout = useCallback(() => setAboutFrom(null), []);
 
-  // A plain click grows the map card to fill the window before the map opens; a click that opens
-  // a new tab or window, or a visitor who asks for reduced motion, follows the link at once.
+  // A plain click grows the map card to fill the window before the map opens, or fades it in over
+  // the window for a visitor who asks for reduced motion; a click that opens a new tab or window
+  // follows the link at once.
   const openMap = event => {
     const card = event.currentTarget;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!canAnimate(card)) return;
+    if (!animates(card)) return;
     event.preventDefault();
     expandToWindow(card, () => navigate('/map'));
   };

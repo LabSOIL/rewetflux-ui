@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import CloseIcon from '@mui/icons-material/Close';
-import { EXPAND, boxTransform, canAnimate } from './expand';
+import { EXPAND, FADE, animates, boxTransform, prefersReducedMotion } from './expand';
 import { COPY } from '../copy';
 import { fitText } from './fit';
 import DeveloperCredit from '../components/DeveloperCredit';
@@ -17,10 +17,16 @@ export default function ProjectOverlay({ from, onClose }) {
   const closeRef = useRef(null);
   const closing = useRef(false);
 
-  // Runs the opening in both directions: forwards as it opens, backwards as it closes.
+  // Runs the opening in both directions: forwards as it opens, backwards as it closes. It grows out
+  // of the card that opened it, or, for a visitor who asks for reduced motion, fades in place.
   const play = useCallback(
     direction => {
       const card = cardRef.current;
+      if (prefersReducedMotion()) {
+        const options = { ...FADE, direction, fill: 'both' };
+        backdropRef.current.animate([{ opacity: 0 }, { opacity: 1 }], options);
+        return card.animate([{ opacity: 0 }, { opacity: 1 }], options).finished;
+      }
       const options = { ...EXPAND, direction, fill: 'both' };
       const start = boxTransform(from, card.getBoundingClientRect());
       backdropRef.current.animate([{ opacity: 0 }, { opacity: 1 }], options);
@@ -34,13 +40,13 @@ export default function ProjectOverlay({ from, onClose }) {
   useLayoutEffect(() => fitText(cardRef.current, bodyRef.current), []);
 
   useLayoutEffect(() => {
-    if (from && canAnimate(cardRef.current)) play('normal');
+    if (from && animates(cardRef.current)) play('normal');
   }, [from, play]);
 
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    if (from && canAnimate(cardRef.current)) play('reverse').then(onClose);
+    if (from && animates(cardRef.current)) play('reverse').then(onClose);
     else onClose();
   }, [from, play, onClose]);
 
