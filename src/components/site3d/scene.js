@@ -1127,7 +1127,6 @@ export class SiteScene {
     ].filter(o => o.visible);
     for (const hit of raycaster.intersectObjects(targets, false)) {
       const { kind } = hit.object.userData;
-      const layered = kind === 'slice' || kind === 'probe' || hit.object.parent?.parent === this.probes;
       const cutAway = this.cutActive;
       if (cutAway && this.plane.distanceToPoint(hit.point) < 0) continue;
       const e = hit.point.x;

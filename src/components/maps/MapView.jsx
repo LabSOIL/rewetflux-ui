@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { MapContainer, Pane, ScaleControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CatchmentLayers } from './Catchment';
@@ -80,6 +80,8 @@ export default function MapView({
   const baseId = view?.baseId ?? ownBaseId;
   const setBaseId = view?.setBaseId ?? setOwnBaseId;
   const [map, setMap] = useState(null);
+  // Stable, so the recentring effect runs on the signal alone and not on every render.
+  const recenterHandled = useCallback(() => setShouldRecenter(false), [setShouldRecenter]);
   return (
     <div className={`map-view${view?.shown ? ' three-d' : ''}`}>
       <MapContainer
@@ -105,7 +107,7 @@ export default function MapView({
           dataOption={selectedData}
           onAreaClick={selectArea}
           recenterSignal={shouldRecenter}
-          onRecenterHandled={() => setShouldRecenter(false)}
+          onRecenterHandled={recenterHandled}
           centroid={centroid}
           defaultColour={defaultColour}
           depth={depth}

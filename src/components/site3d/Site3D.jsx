@@ -380,7 +380,7 @@ export default function Site3D() {
     };
     if (phase === 'loading' || site.isFlat()) back();
     else site.flyTo(site.flatView(), back, FLATTEN_MS);
-  }, [view, phase]);
+  }, [view, phase, hover]);
 
   const visible = phase !== 'loading' && phase !== 'fading';
   const legend = {

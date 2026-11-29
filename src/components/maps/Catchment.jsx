@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Popup,
   Polygon,
@@ -77,7 +77,7 @@ export function CatchmentLayers({
     };
 
     map._loaded ? doFly() : map.once('load', doFly);
-  }, [areas, activeAreaId, recenterSignal]);
+  }, [areas, activeAreaId, recenterSignal, map, centroid, onRecenterHandled]);
 
   const { minVal, maxVal } = useMemo(() => {
     if (dataOption === 'Temperature' || dataOption === 'Moisture') {
@@ -120,7 +120,7 @@ export function CatchmentLayers({
       .domain([minVal, maxVal]);
   }, [dataOption, minVal, maxVal]);
 
-  const getColor = (v, palette) => {
+  const getColor = v => {
     if (dataOption === 'Redox') {
       return colormap(v, minVal, maxVal, 'redox') || defaultColour;
     }

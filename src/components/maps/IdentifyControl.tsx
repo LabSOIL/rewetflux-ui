@@ -1,5 +1,5 @@
 import proj4 from 'proj4';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { theme } from '../../theme';

@@ -11,7 +11,7 @@ import DepthGauge from './DepthGauge';
 import { useSelection } from '../contexts/SelectionContext';
 import { useView } from '../contexts/ViewContext';
 import { theme } from '../theme';
-import { VARIABLES, optionLabel } from '../utils/selection';
+import { VARIABLES } from '../utils/selection';
 import { hasDateBar } from '../utils/stops';
 import { useHoverPopup } from '../utils/hoverPopup';
 
