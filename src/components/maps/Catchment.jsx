@@ -9,17 +9,17 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import MapCard from './MapCard';
 import 'leaflet/dist/leaflet.css';
-import { PROFILE_TYPE_FOR_DATA, positionColour, valueText as valueTextOf, variableLegend } from '../../utils/colourMap';
+import {
+  PROFILE_TYPE_FOR_DATA,
+  VARIABLE_FOR_LAYER,
+  positionColour,
+  valueText as valueTextOf,
+  variableLegend,
+} from '../../utils/colourMap';
 import { getSeasonalAt } from '../../data';
 import { SEASONS } from '../../utils/seasons';
 import { flyToClearOfPanels } from './siteOpeningView';
 import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerPathOptions } from './mapStyle';
-
-const VARIABLE_FOR_DATA = {
-  Temperature: 'temperature',
-  Moisture: 'moisture',
-  Redox: 'redox',
-};
 
 export function CatchmentLayers({
   areas,
@@ -75,14 +75,14 @@ export function CatchmentLayers({
 
   const legend = useMemo(() => {
     let values = [];
-    if (dataOption === 'Temperature' || dataOption === 'Moisture') {
+    if (dataOption && dataOption !== 'Redox') {
       values = (activeAreaId
         ? areas.find(a => a.id === activeAreaId)?.sensors || []
         : areas.flatMap(a => a.sensors)
       )
         .filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[dataOption])
         // Over every season, so that a colour stands for the same value whichever season shows.
-        .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_DATA[dataOption], depth, key)));
+        .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_LAYER[dataOption], depth, key)));
     }
     return variableLegend(dataOption, { values, redoxMin, redoxMax });
   }, [areas, activeAreaId, dataOption, depth, redoxMin, redoxMax]);
@@ -129,7 +129,7 @@ export function CatchmentLayers({
                   if (!c) return null;
                   const { x: lon, y: lat } = c;
 
-                  const value = getSeasonalAt(sensor.id, VARIABLE_FOR_DATA[dataOption], depth, season);
+                  const value = getSeasonalAt(sensor.id, VARIABLE_FOR_LAYER[dataOption], depth, season);
                   const clr = getColor(value);
                   const valueText = valueTextOf(dataOption, value, depth);
 

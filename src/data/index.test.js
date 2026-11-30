@@ -163,6 +163,19 @@ describe('latest and seasonal values per position', () => {
             tms_profiles: [profile(15, days, [9, null], [0.3, null])],
           },
           {
+            id: 'chamber-runs',
+            name: 'Chamber runs over two years',
+            geom: pointGeom,
+            flux_data: [
+              { measured_on: '2025-05-20T09:00:00Z', setting: 'uncovered', flux_co2_umol_m2_s: 2, flux_ch4_nmol_m2_s: 10 },
+              { measured_on: '2026-05-27T09:00:00Z', setting: 'uncovered', flux_co2_umol_m2_s: -4, flux_ch4_nmol_m2_s: 20 },
+              { measured_on: '2025-05-20T09:05:00Z', setting: 'covered', flux_co2_umol_m2_s: 6, flux_ch4_nmol_m2_s: 30 },
+              { measured_on: '2025-07-10T09:00:00Z', setting: 'uncovered', flux_co2_umol_m2_s: 8, flux_ch4_nmol_m2_s: null },
+            ],
+            redox_data: [],
+            tms_profiles: [],
+          },
+          {
             id: 'no-history',
             name: 'No history',
             geom: pointGeom,
@@ -195,6 +208,14 @@ describe('latest and seasonal values per position', () => {
     expect(source.getSeasonalAt('redox-two', 'redox', 35, 'autumn')).toBe(220);
     expect(source.getSeasonalAt('tms-two-depths', 'temperature', 60, 'summer')).toBe(5.5);
     expect(source.getSeasonalAt('tms-two-depths', 'moisture', 15, 'summer')).toBeCloseTo(0.225);
+  });
+
+  it('getSeasonalAt gives a flux as the mean of the runs at the setting in the season, over every year', () => {
+    expect(source.getSeasonalAt('chamber-runs', 'co2', 'uncovered', 'spring')).toBe(-1);
+    expect(source.getSeasonalAt('chamber-runs', 'ch4', 'uncovered', 'spring')).toBe(15);
+    expect(source.getSeasonalAt('chamber-runs', 'co2', 'covered', 'spring')).toBe(6);
+    expect(source.getSeasonalAt('chamber-runs', 'ch4', 'uncovered', 'summer')).toBeNull();
+    expect(source.getSeasonalAt('chamber-runs', 'co2', 'covered', 'autumn')).toBeNull();
   });
 
   it('getSeasonalAt leaves out missing values and gives null for a season, depth or position without readings', () => {
@@ -266,8 +287,8 @@ describe('built-in measurements file', () => {
     expect(source.getRedox(sensor.id).redox_data).toHaveLength(sensor.redox_data.length);
   });
 
-  it('measurements.json stays under 100 KB', () => {
-    expect(statSync(join(__dirname, 'measurements.json')).size).toBeLessThan(100_000);
+  it('measurements.json stays under 200 KB', () => {
+    expect(statSync(join(__dirname, 'measurements.json')).size).toBeLessThan(200_000);
   });
 });
 

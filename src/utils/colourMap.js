@@ -27,23 +27,42 @@ export function getPalette(palette = 'redox') {
   return PALETTES[palette] || PALETTES.redox;
 }
 
+/** The map layer each selectable variable draws, on the 2D map and in the 3D scene. */
+export const LAYER_FOR_VARIABLE = {
+  co2: 'CO2',
+  ch4: 'CH4',
+  redox: 'Redox',
+  temperature: 'Temperature',
+  moisture: 'Moisture',
+};
+
+/** The variable a layer draws: the data module's key for it. */
+export const VARIABLE_FOR_LAYER = Object.fromEntries(Object.entries(LAYER_FOR_VARIABLE).map(([v, l]) => [l, v]));
+
 const LEGEND_TITLES = {
+  CO2: 'CO₂ flux [µmol m⁻² s⁻¹]',
+  CH4: 'CH₄ flux [nmol m⁻² s⁻¹]',
   Temperature: 'Temperature [°C]',
   Moisture: 'Moisture [VWC]',
   Redox: 'Redox [mV]',
 };
 
+const FLUX_LAYERS = new Set(['CO2', 'CH4']);
+
 /** The sensor profile type whose positions carry each layer's markers, on the 2D map and in the 3D scene. */
 export const PROFILE_TYPE_FOR_DATA = {
+  CO2: 'chamber',
+  CH4: 'chamber',
   Temperature: 'chamber',
   Moisture: 'chamber',
   Redox: 'redox',
 };
 
 /**
- * The legend of a variable drawn as a layer (`Temperature`, `Moisture` or `Redox`), or null for any
- * other: its title, colour scale and range. Temperature and moisture span `values`, rounded outwards,
- * and redox spans `redoxMin` to `redoxMax`. The 2D map and the 3D scene both draw from it.
+ * The legend of a layer (`CO2`, `CH4`, `Temperature`, `Moisture` or `Redox`), or null for any other:
+ * its title, colour scale and range. The fluxes, temperature and moisture span `values`, rounded
+ * outwards, and redox spans `redoxMin` to `redoxMax`. A flux's scale is diverging with its middle at
+ * zero, uptake below and emission above. The 2D map and the 3D scene both draw from it.
  */
 export function variableLegend(variable, { values = [], redoxMin = 0, redoxMax = 1 } = {}) {
   const title = LEGEND_TITLES[variable];
@@ -54,6 +73,10 @@ export function variableLegend(variable, { values = [], redoxMin = 0, redoxMax =
   const finite = values.filter(v => typeof v === 'number');
   const minVal = finite.length ? Math.floor(Math.min(...finite)) : 0;
   const maxVal = finite.length ? Math.ceil(Math.max(...finite)) : 1;
+  if (FLUX_LAYERS.has(variable)) {
+    const domain = minVal < 0 && maxVal > 0 ? [minVal, 0, maxVal] : [minVal, maxVal];
+    return { title, colorScale: chroma.scale(getPalette('redox')).domain(domain), minVal, maxVal };
+  }
   return {
     title,
     colorScale: chroma.scale(getPalette(variable === 'Temperature' ? 'temperature' : 'moisture')).domain([minVal, maxVal]),
@@ -68,10 +91,15 @@ export function positionColour(legend, value) {
   return legend.colorScale(value).hex();
 }
 
-/** A reading with its unit, as the map's hover names it; moisture is shown as a percentage. */
-export function valueText(variable, value, depth) {
+/**
+ * A reading with its unit, as the map's hover names it; moisture is shown as a percentage. `option`
+ * is the depth in cm, or a flux's chamber setting.
+ */
+export function valueText(variable, value, option) {
   if (value == null) return 'No data';
-  if (variable === 'Redox') return `${value.toFixed(1)} mV at ${depth} cm`;
+  if (variable === 'CO2') return `${value.toFixed(2)} µmol m⁻² s⁻¹, ${option}`;
+  if (variable === 'CH4') return `${value.toFixed(1)} nmol m⁻² s⁻¹, ${option}`;
+  if (variable === 'Redox') return `${value.toFixed(1)} mV at ${option} cm`;
   if (variable === 'Temperature') return `${value.toFixed(1)} °C`;
   if (variable === 'Moisture') return `${(value * 100).toFixed(1)} %`;
   return 'No data';

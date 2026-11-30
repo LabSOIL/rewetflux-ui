@@ -10,9 +10,8 @@ import { ViewProvider } from './contexts/ViewContext';
 import { siteView } from './utils/siteView';
 import { redoxRange as redoxRangeOf } from './utils/redoxRange';
 import { theme } from './theme';
+import { LAYER_FOR_VARIABLE } from './utils/colourMap';
 
-// The map layer a selectable variable draws; the fluxes have no marker layer yet.
-const LAYER_FOR_VARIABLE = { redox: 'Redox', temperature: 'Temperature', moisture: 'Moisture' };
 
 const DEFAULT_COLOUR = theme.noData;
 const SITE = siteView(getArea().geom);

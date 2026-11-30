@@ -6,7 +6,7 @@ import { useSelection } from '../../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView, zoomFor } from '../../contexts/ViewContext';
 import { scaleBar } from '../maps/mapStyle';
 import { theme } from '../../theme';
-import { PROFILE_TYPE_FOR_DATA, getColorScale, variableLegend } from '../../utils/colourMap';
+import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, getColorScale, variableLegend } from '../../utils/colourMap';
 import { redoxRange } from '../../utils/redoxRange';
 import { openingSeason } from '../../utils/seasons';
 import { BASEMAP_LAYERS } from '../maps/basemap';
@@ -45,8 +45,6 @@ const SHOW_MS = 120;
 const FADE_MS = 200;
 const FLATTEN_MS = 500;
 const FOV = 30;
-
-const LAYER_FOR_VARIABLE = { temperature: 'Temperature', moisture: 'Moisture', redox: 'Redox' };
 
 // The site in local metres: its ground, polygon, raster grid and the positions, from the built-in data.
 function siteModel() {
@@ -314,7 +312,7 @@ export default function Site3D({ areaColour }) {
         }
       : variableLegend(layer, {
           // Over every season, so that a colour stands for the same value whichever season shows.
-          values: sensors.flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, layer.toLowerCase(), option, key))),
+          values: sensors.flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_LAYER[layer], option, key))),
         });
     return { legend: scale, shown: new Set(sensors.map(s => s.id)), ...positionDots({ layer, legend: scale, sensors, depth: option, season }) };
   }, [redox, layer, model, option, season, rasters, view.layers]);

@@ -48,15 +48,23 @@ const mean = values => {
   return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null;
 };
 
+const FLUX_FIELDS = { co2: 'flux_co2_umol_m2_s', ch4: 'flux_ch4_nmol_m2_s' };
+
+// A position's chamber runs of a setting taken in a season.
+const fluxInSeason = (sensor, setting, season) =>
+  (sensor.flux_data ?? []).filter(r => r.setting === setting && seasonOf(r.measured_on) === season);
+
 // A position's redox readings taken in a season.
 const redoxInSeason = (sensor, season) => (sensor.redox_data ?? []).filter(r => seasonOf(r.measured_on) === season);
 
 /**
- * The value of a variable ('redox', 'temperature' or 'moisture') at one depth in cm over a season,
- * or null: the mean of the readings taken in its three months. Data that comes aggregated by season
- * holds one reading per season, which the mean returns as it is.
+ * The value of a variable ('co2', 'ch4', 'redox', 'temperature' or 'moisture') over a season, or
+ * null: the mean of the readings taken in its three months, at one depth in cm, or for a flux, of
+ * the runs at one chamber setting. Data that comes aggregated by season holds one reading per
+ * season, which the mean returns as it is.
  */
 function seasonalAtDepth(sensor, variable, depth, season) {
+  if (FLUX_FIELDS[variable]) return mean(fluxInSeason(sensor, depth, season).map(r => r[FLUX_FIELDS[variable]]));
   if (variable === 'redox') {
     const channel = REDOX_CHANNELS[depth];
     return channel ? mean(redoxInSeason(sensor, season).map(r => r[channel])) : null;

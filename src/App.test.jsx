@@ -54,14 +54,19 @@ describe('App', () => {
     expect(bottom.map(b => b.textContent)).toEqual(['Info']);
   });
 
+  // The season the map opens on: the one of the latest redox reading in the built-in data.
+  const redox = measurements.areas[0].sensors.filter(s => s.redox_data.length > 0);
+  const latestDay = redox.flatMap(s => s.redox_data.map(r => r.measured_on)).sort().at(-1);
+  const opening = seasonOf(latestDay);
+  const openingLabel = opening.charAt(0).toUpperCase() + opening.slice(1);
+
   it('draws each redox position as a marker, coloured where it has readings in the season shown', async () => {
-    const redox = measurements.areas[0].sensors.filter(s => s.redox_data.length > 0);
-    const inWinter = redox.filter(s => s.redox_data.some(r => seasonOf(r.measured_on) === 'winter'));
+    const inOpening = redox.filter(s => s.redox_data.some(r => seasonOf(r.measured_on) === opening));
     const markers = () => [...container.querySelectorAll('.leaflet-overlay-pane path[fill-opacity="1"]')];
     await vi.waitFor(() => expect(markers()).toHaveLength(redox.length));
     const valued = markers().filter(p => p.getAttribute('fill') !== '#000000');
-    expect(inWinter.length).toBeGreaterThan(0);
-    expect(valued).toHaveLength(inWinter.length);
+    expect(inOpening.length).toBeGreaterThan(0);
+    expect(valued).toHaveLength(inOpening.length);
   });
 
   const railButton = label =>
@@ -93,10 +98,10 @@ describe('App', () => {
 
   it('opens the bottom bar on the season of the latest redox reading and keeps it when the layer changes', async () => {
     const thumb = () => container.querySelector('.bottom-bar input[type="range"]');
-    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter');
+    expect(thumb().getAttribute('aria-valuetext')).toBe(openingLabel);
     await act(async () => railButton('Variable').click());
     await act(async () => pickChip('Temperature'));
-    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter');
+    expect(thumb().getAttribute('aria-valuetext')).toBe(openingLabel);
   });
 
   it('floats the bottom bar inset from the rail and the right edge', () => {
