@@ -129,14 +129,30 @@ const layersOf = baseId => BASEMAP_LAYERS.filter(l => l.id === baseId);
 /** The surroundings' Web Mercator bounds, [west, south, east, north], which the map reads to hand over to the scene. */
 export const groundBounds = () => cachedModel().surroundings.terrain.frame.mercatorBounds;
 
+/**
+ * The steps that ready the scene ahead of opening it, in order: the site model, each basemap
+ * canvas, the opening season's rasters and the tower. Each is cached, so a step run twice, or
+ * after the scene opened, costs nothing, and each is small enough to run in its own idle slot.
+ */
+export function prepareSteps(baseId) {
+  const layers = layersOf(baseId);
+  return [
+    () => cachedModel(),
+    () => cachedCanvas(layers, cachedModel().terrain.frame.mercatorBounds, BASEMAP_ZOOM),
+    () => cachedCanvas(layers, cachedModel().surroundings.terrain.frame.mercatorBounds, SURROUNDINGS_ZOOM),
+    () => {
+      const model = cachedModel();
+      cachedRasters(model, model.openingSeason);
+    },
+    () => {
+      loadTower();
+    },
+  ];
+}
+
 /** Builds the site model, draws the basemaps the scene opens with and loads the tower, ahead of opening it. */
 export function prepare(baseId) {
-  const model = cachedModel();
-  const layers = layersOf(baseId);
-  cachedCanvas(layers, model.terrain.frame.mercatorBounds, BASEMAP_ZOOM);
-  cachedCanvas(layers, model.surroundings.terrain.frame.mercatorBounds, SURROUNDINGS_ZOOM);
-  cachedRasters(model, model.openingSeason);
-  loadTower();
+  for (const step of prepareSteps(baseId)) step();
 }
 
 // The rasters by season: generated once, ahead of opening for the season the map opens on.

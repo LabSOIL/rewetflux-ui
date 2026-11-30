@@ -4,6 +4,8 @@ import 'leaflet/dist/leaflet.css';
 import PauseIcon from '@mui/icons-material/Pause';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SitePreview from './SitePreview';
+import { prepareWhenIdle } from '../components/site3d/prepareIdle';
+import { DEFAULT_BASEMAP_ID } from '../components/maps/basemap';
 import ProjectOverlay from './ProjectOverlay';
 import { LOGOS } from './partners';
 import { COPY } from '../copy';
@@ -73,6 +75,9 @@ function useBackgroundVideo() {
 }
 
 export default function Landing() {
+  // The 3D view is prepared in idle time once the page has loaded, so the map opens into it at once.
+  useEffect(() => prepareWhenIdle(DEFAULT_BASEMAP_ID), []);
+
   const navigate = useNavigate();
   const video = useBackgroundVideo();
   // The about card's box as it was clicked, which the overlay grows out of; null while closed.
