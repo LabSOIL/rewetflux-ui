@@ -276,6 +276,9 @@ export default function Site3D({ areaColour }) {
   const model = useMemo(cachedModel, []);
   const holder = useRef(null);
   const scene = useRef(null);
+  // The basemap the detail tiles are drawn from, read when they are asked for.
+  const baseId = useRef(view.baseId);
+  baseId.current = view.baseId;
   // Opened from the map, the scene starts where the map was; opened by a link, where the map opened.
   const start = useRef(mapView(model, view.from ?? view.readMap()));
   const [phase, setPhase] = useState('loading');
@@ -368,6 +371,11 @@ export default function Site3D({ areaColour }) {
       flat,
       layers: layersOn.current,
       zoomOf: resolution => zoomFor(resolution, lat),
+      detail: {
+        baseZoom: SURROUNDINGS_ZOOM,
+        maxZoom: () => Math.max(...layersOf(baseId.current).map(l => l.maxNativeZoom)),
+        draw: (bounds, zoom) => basemapCanvas(layersOf(baseId.current), bounds, zoom, theme.mapUnderlay),
+      },
       onGroundScale: groundScale.set,
       onPastGround: () => leavePast.current(),
       onHover: hover.set,
@@ -407,6 +415,8 @@ export default function Site3D({ areaColour }) {
         if (cancelled) return;
         scene.current.setBasemap(block);
         scene.current.setSurroundingsBasemap(around);
+        scene.current.setDetail(null);
+        scene.current.scheduleDetail();
         scene.current.warm();
         setPhase(current => (current === 'loading' ? 'showing' : current));
       },

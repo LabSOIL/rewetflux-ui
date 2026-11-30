@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { DEPTHS } from './fields';
 import { frameDecision } from './frames';
-import { bearing, densifyRing, innerPoint, insideRing, labelCorner, offsetThrough, ringCentre, ringSpan, viewCutAngle, viewFootprint, withinGround, LEAVE_MARGIN } from './geo';
+import { bearing, densifyRing, innerPoint, insideRing, labelCorner, mercator, offsetThrough, ringCentre, ringSpan, viewCutAngle, viewFootprint, withinGround, LEAVE_MARGIN } from './geo';
+import { detailView, needsDetail } from './detail';
 import { TOWER_HEIGHT, symbolScale } from './tower';
 import { theme } from '../../theme';
 import { Line2 } from 'three/addons/lines/Line2.js';
@@ -79,6 +80,9 @@ const KEY_TURN = (5 * Math.PI) / 180;
 const DIMMED = 0.5;
 // The share of its colour the basemap around the layers keeps at full tilt, so it does not compete with them.
 const BASEMAP_SHARE = 0.1;
+// The surroundings' detail tiles are drawn once the view has rested this long, no more than this many pixels across.
+const DETAIL_SETTLE_MS = 150;
+const DETAIL_PIXELS = 3072;
 // Peeled layers, those above the picked depth, fade to this opacity, a step a frame.
 const PEELED = 0.1;
 const PEEL_STEP = 0.12;
@@ -206,7 +210,7 @@ function makeLabel(text, onClick) {
  * for a frame with `invalidate()`, and the frames run while a source keeps moving.
  */
 export class SiteScene {
-  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, zoomOf, onGroundScale, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
+  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, zoomOf, detail, onGroundScale, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
     this.container = container;
     this.terrain = terrain;
     this.ring = ring;
@@ -219,6 +223,13 @@ export class SiteScene {
     this.zoomOf = zoomOf;
     this.onGroundScale = onGroundScale;
     this.groundScale = null;
+    // The finer basemap for the view on screen, drawn over the surroundings' base: `detail` gives
+    // the tiles' `baseZoom` and the layer's `maxZoom()`, and `draw(mercatorBounds, zoom)` a canvas.
+    this.detail = detail;
+    this.detailShown = null;
+    this.detailTexture = null;
+    this.detailTimer = null;
+    this.detailRequest = 0;
     this.onCutSamples = onCutSamples;
     this.onCut = onCut;
     this.cutActive = false;
@@ -286,7 +297,10 @@ export class SiteScene {
       this.dragging = false;
       this.invalidate();
     });
-    this.controls.addEventListener('change', () => this.invalidate());
+    this.controls.addEventListener('change', () => {
+      this.invalidate();
+      this.scheduleDetail();
+    });
 
     for (const target of [this.scene, this.context]) {
       target.add(new THREE.HemisphereLight(theme.white, theme.groundLight, 2.1));
@@ -303,6 +317,8 @@ export class SiteScene {
 
     this.buildGround(grid, coverage);
     this.buildSurroundings(surroundings);
+    this.groundMercator = surroundings.terrain.frame.mercatorBounds;
+    this.lat = this.terrain.frame.toLonLat(0, 0)[1];
     // The surroundings' ground in local metres, as [west, south, east, north].
     const [ae, an] = this.terrain.frame.toLocal(...surroundings.terrain.frame.toLonLat(0, 0));
     const { halfWidth: aw, halfHeight: ah } = surroundings.terrain.frame;
@@ -417,6 +433,48 @@ export class SiteScene {
     const [e, n] = this.terrain.frame.toLocal(...terrain.frame.toLonLat(0, 0));
     this.around.position.set(e, terrain.base - this.terrain.base - 1, -n);
     this.context.add(this.around);
+    this.drapeDetail(this.around.material);
+  }
+
+  // The detail over the base, where it lies: the material draws the detail's texture in place of its
+  // basemap inside the detail's box, set as an origin and a size in the basemap's texture coordinates.
+  drapeDetail(material) {
+    const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    blank.needsUpdate = true;
+    this.disposables.push(blank);
+    this.detailUniforms = {
+      detailMap: { value: blank },
+      detailOrigin: { value: new THREE.Vector2() },
+      detailSize: { value: new THREE.Vector2(1, 1) },
+      detailOn: { value: 0 },
+    };
+    this.detailBlank = blank;
+    const inside = uv => `
+      vec2 detailUv = (${uv} - detailOrigin) / detailSize;
+      float detailIn = detailOn * step(0.0, detailUv.x) * step(detailUv.x, 1.0) * step(0.0, detailUv.y) * step(detailUv.y, 1.0);`;
+    material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, this.detailUniforms);
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          'void main() {',
+          'uniform sampler2D detailMap;\nuniform vec2 detailOrigin;\nuniform vec2 detailSize;\nuniform float detailOn;\nvoid main() {',
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#ifdef USE_MAP
+          {${inside('vMapUv')}
+          diffuseColor *= mix(texture2D(map, vMapUv), texture2D(detailMap, detailUv), detailIn);}
+          #endif`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#ifdef USE_EMISSIVEMAP
+          {${inside('vEmissiveMapUv')}
+          totalEmissiveRadiance *= mix(texture2D(emissiveMap, vEmissiveMapUv), texture2D(detailMap, detailUv), detailIn).rgb;}
+          #endif`,
+        );
+    };
+    material.customProgramCacheKey = () => 'detail';
   }
 
   buildSlices() {
@@ -662,6 +720,79 @@ export class SiteScene {
     this.around.material.map = this.canvasTexture(canvas);
     this.around.material.needsUpdate = true;
     this.setShade(this.shade);
+  }
+
+  /** The ground the view on screen needs the finer tiles for, as a zoom and a local box, or null for none. */
+  detailWanted() {
+    if (!this.detail) return null;
+    const { target, radius, polar } = this.currentView();
+    return detailView({
+      target: [target.x, -target.z],
+      distance: radius,
+      polar,
+      fov: FOV,
+      screen: { width: this.container.clientWidth || 1, height: this.container.clientHeight || 1 },
+      lat: this.lat,
+      ground: this.groundBox,
+      maxZoom: this.detail.maxZoom(),
+      baseZoom: this.detail.baseZoom,
+      maxPixels: DETAIL_PIXELS,
+    });
+  }
+
+  /** Asks for the detail of the view as it is once it has rested; a load for an earlier view is abandoned. */
+  scheduleDetail() {
+    if (!this.detail || this.disposed) return;
+    this.detailRequest++;
+    clearTimeout(this.detailTimer);
+    this.detailTimer = setTimeout(() => this.refreshDetail(), DETAIL_SETTLE_MS);
+  }
+
+  async refreshDetail() {
+    if (this.disposed) return;
+    // Still moving by hand or by flight: wait for it to rest.
+    if (this.dragging || this.flight) {
+      this.scheduleDetail();
+      return;
+    }
+    const request = this.detailRequest;
+    const wanted = this.detailWanted();
+    if (!needsDetail(this.detailShown, wanted)) return;
+    if (!wanted) {
+      this.setDetail(null);
+      return;
+    }
+    const [west, south, east, north] = wanted.bounds;
+    const [x0, y0] = mercator(...this.terrain.frame.toLonLat(west, south));
+    const [x1, y1] = mercator(...this.terrain.frame.toLonLat(east, north));
+    const [gx0, gy0, gx1, gy1] = this.groundMercator;
+    const bounds = [Math.max(x0, gx0), Math.max(y0, gy0), Math.min(x1, gx1), Math.min(y1, gy1)];
+    const canvas = await this.detail.draw(bounds, wanted.zoom);
+    if (request !== this.detailRequest || this.disposed) return;
+    this.setDetail(canvas, wanted, bounds);
+  }
+
+  /** Shows a canvas of Web Mercator `bounds` over the surroundings' base, in place of the one shown, or none with null. */
+  setDetail(canvas, wanted = null, bounds = null) {
+    const old = this.detailTexture;
+    const uniforms = this.detailUniforms;
+    if (canvas) {
+      const texture = this.canvasTexture(canvas);
+      this.renderer.initTexture(texture);
+      const [x0, y0, x1, y1] = this.groundMercator;
+      uniforms.detailMap.value = texture;
+      uniforms.detailOrigin.value.set((bounds[0] - x0) / (x1 - x0), (bounds[1] - y0) / (y1 - y0));
+      uniforms.detailSize.value.set((bounds[2] - bounds[0]) / (x1 - x0), (bounds[3] - bounds[1]) / (y1 - y0));
+      uniforms.detailOn.value = 1;
+      this.detailTexture = texture;
+    } else {
+      uniforms.detailMap.value = this.detailBlank;
+      uniforms.detailOn.value = 0;
+      this.detailTexture = null;
+    }
+    this.detailShown = canvas ? wanted : null;
+    old?.dispose();
+    this.invalidate();
   }
 
   /**
@@ -1379,8 +1510,10 @@ export class SiteScene {
     const now = performance.now();
     const flight = Boolean(this.flight);
     let controls = false;
-    if (flight) this.stepFlight(now);
-    else controls = this.controls.update();
+    if (flight) {
+      this.stepFlight(now);
+      this.scheduleDetail();
+    } else controls = this.controls.update();
     const tilt = this.followTilt();
     this.checkGround();
     const peel = this.stepPeel();
@@ -1552,12 +1685,15 @@ export class SiteScene {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.outline?.material.resolution.set(width, height);
+    this.scheduleDetail();
     this.invalidate();
   }
 
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    clearTimeout(this.detailTimer);
+    this.detailTexture?.dispose();
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.unbindPointer();
