@@ -9,17 +9,11 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import MapCard from './MapCard';
 import 'leaflet/dist/leaflet.css';
-import { positionColour, valueText as valueTextOf, variableLegend } from '../../utils/colourMap';
+import { PROFILE_TYPE_FOR_DATA, positionColour, valueText as valueTextOf, variableLegend } from '../../utils/colourMap';
 import { getSeasonalAt } from '../../data';
 import { SEASONS } from '../../utils/seasons';
 import { theme } from '../../theme';
 import { flyToClearOfPanels } from './siteOpeningView';
-
-const PROFILE_TYPE_FOR_DATA = {
-  Temperature: 'chamber',
-  Moisture: 'chamber',
-  Redox: 'redox',
-};
 
 const VARIABLE_FOR_DATA = {
   Temperature: 'temperature',

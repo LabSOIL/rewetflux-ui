@@ -35,6 +35,13 @@ const TURN_ICON =
   '<path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z" />';
 // Hovering picks at most this often, and never while the view is dragged.
 const PICK_MS = 100;
+// The position dots keep the 2D map's marker size on screen at every distance: its radius of 8
+// pixels plus half its 3-pixel outline.
+const DOT_PIXELS = 9.5;
+const DOT_RADIUS = 1.1;
+// How near the pointer must come to a dot's edge, or to the tower's upright, to hover it, in pixels.
+const HOVER_PIXELS = 6;
+const TOWER_HOVER_PIXELS = 14;
 const FLY_MS = 1000;
 const RESET_MS = 800;
 const OBLIQUE = { polar: 0.9, azimuth: -0.38 };
@@ -195,7 +202,7 @@ function makeLabel(text, onClick) {
  * for a frame with `invalidate()`, and the frames run while a source keeps moving.
  */
 export class SiteScene {
-  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
+  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
     this.container = container;
     this.terrain = terrain;
     this.ring = ring;
@@ -217,7 +224,7 @@ export class SiteScene {
     this.compass = null;
     this.flat = flat;
     this.manual = false;
-    this.layers = true;
+    this.layers = layers;
     this.autoPolar = null;
     this.flight = null;
     this.cut = null;
@@ -292,6 +299,9 @@ export class SiteScene {
     const [ae, an] = this.terrain.frame.toLocal(...surroundings.terrain.frame.toLonLat(0, 0));
     const { halfWidth: aw, halfHeight: ah } = surroundings.terrain.frame;
     this.groundBox = [ae - aw, an - ah, ae + aw, an + ah];
+    // Far enough that the view crosses the surroundings' edge, and hands over, in a window of any shape.
+    this.maxDistance = Math.max(MAX_DISTANCE, (1.05 * Math.max(aw, ah)) / Math.tan((FOV / 2) * (Math.PI / 180)));
+    this.controls.maxDistance = this.maxDistance;
     this.buildSlices();
     this.buildPositions(positions);
     this.probes = new THREE.Group();
@@ -390,11 +400,12 @@ export class SiteScene {
   }
 
   buildPositions(positions) {
-    const geometry = new THREE.SphereGeometry(1.1, 12, 8);
+    const geometry = new THREE.SphereGeometry(DOT_RADIUS, 16, 12);
     this.dots = positions.map(({ name, x, y }) => {
-      const dot = new THREE.Mesh(geometry, this.track(new THREE.MeshLambertMaterial({ color: theme.white }), 'basemap'));
-      dot.position.set(x, this.terrain.heightAt(x, y) + 1.1, -y);
-      dot.userData = { kind: 'position', name };
+      // Unlit, so a dot shows its legend colour as the 2D marker does.
+      const dot = new THREE.Mesh(geometry, this.track(new THREE.MeshBasicMaterial({ color: theme.white }), 'basemap'));
+      dot.position.set(x, this.terrain.heightAt(x, y) + DOT_RADIUS, -y);
+      dot.userData = { kind: 'position', name, ground: this.terrain.heightAt(x, y) };
       this.scene.add(dot);
       return dot;
     });
@@ -440,6 +451,50 @@ export class SiteScene {
     const distance = this.camera.position.distanceTo(this.tower.position);
     const viewport = this.container.clientHeight || 1;
     this.tower.scale.setScalar(symbolScale(TOWER_HEIGHT, distance, FOV, viewport, TOWER_MIN_PIXELS));
+  }
+
+  // The dots keep the 2D markers' size on screen, each resting on the ground.
+  scaleDots() {
+    const viewport = this.container.clientHeight || 1;
+    for (const dot of this.dots ?? []) {
+      const distance = this.camera.position.distanceTo(dot.position);
+      const pixels = (DOT_RADIUS * viewport) / (distance * Math.tan((FOV * Math.PI) / 360));
+      const scale = DOT_PIXELS / pixels;
+      dot.scale.setScalar(scale);
+      dot.position.y = dot.userData.ground + DOT_RADIUS * scale;
+    }
+  }
+
+  // The dot or tower within a few pixels of the pointer on screen, nearest first, so neither has
+  // to be hit exactly: a dot within its radius and a margin, the tower near its upright.
+  pickNear(ndc) {
+    const width = this.container.clientWidth || 1;
+    const height = this.container.clientHeight || 1;
+    const px = (ndc.x + 1) * width / 2;
+    const py = (1 - ndc.y) * height / 2;
+    const screen = point => {
+      const v = point.clone().project(this.camera);
+      return v.z > 1 ? null : [(v.x + 1) * width / 2, (1 - v.y) * height / 2];
+    };
+    let best = null;
+    for (const dot of this.dots ?? []) {
+      if (!dot.visible) continue;
+      const at = screen(dot.position);
+      if (!at) continue;
+      const gap = Math.hypot(at[0] - px, at[1] - py) - DOT_PIXELS;
+      if (gap <= HOVER_PIXELS && (!best || gap < best.gap)) best = { gap, hit: dot.userData };
+    }
+    if (this.tower?.visible) {
+      const foot = screen(this.tower.position);
+      const top = screen(this.tower.position.clone().add(new THREE.Vector3(0, TOWER_HEIGHT * this.tower.scale.y, 0)));
+      if (foot && top) {
+        const [dx, dy] = [top[0] - foot[0], top[1] - foot[1]];
+        const t = Math.max(0, Math.min(1, ((px - foot[0]) * dx + (py - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
+        const gap = Math.hypot(foot[0] + t * dx - px, foot[1] + t * dy - py) - TOWER_HOVER_PIXELS;
+        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData };
+      }
+    }
+    return best && best.hit;
   }
 
   canvasTexture(canvas) {
@@ -1117,7 +1172,7 @@ export class SiteScene {
       ...view,
       azimuth: view.azimuth + by,
       polar: Math.min(this.tiltLimit(view.radius), Math.max(FLAT_POLAR, view.polar + tilt)),
-      radius: Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, view.radius * zoom)),
+      radius: Math.min(this.maxDistance, Math.max(MIN_DISTANCE, view.radius * zoom)),
     });
     this.controls.update();
     this.invalidate();
@@ -1148,7 +1203,7 @@ export class SiteScene {
   resetView() {
     if (!this.steering || this.flight) return;
     this.manual = false;
-    this.flyTo({ ...this.obliqueView(), azimuth: 0 }, null, RESET_MS);
+    this.flyTo(this.layers ? { ...this.obliqueView(), azimuth: 0 } : { ...this.flatView(), azimuth: 0 }, null, RESET_MS);
   }
 
   // The slices drop and the surroundings dim as the view tilts; the compass follows the camera.
@@ -1240,6 +1295,7 @@ export class SiteScene {
     this.aimMoveHandles();
     this.placeDepthLabels();
     this.scaleTower();
+    this.scaleDots();
     if (this.cut && this.plane.distanceToPoint(this.camera.position) > 0) this.plane.negate();
     this.renderer.clear();
     this.renderer.render(this.context, this.camera);
@@ -1258,6 +1314,11 @@ export class SiteScene {
   }
 
   pick(ndc) {
+    const near = this.pickNear(ndc);
+    if (near) {
+      const { kind, name } = near;
+      return { kind, name };
+    }
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, this.camera);
     const targets = [
@@ -1303,10 +1364,14 @@ export class SiteScene {
       this.onHover?.(null);
     };
     let down = null;
+    // A drag that pans moves the ground with the pointer, as the 2D map does: damping, which
+    // eases rotating and zooming, would make it trail behind.
     const press = event => {
       down = [event.clientX, event.clientY];
+      if (event.button === 0) this.controls.enableDamping = false;
     };
     const release = event => {
+      this.controls.enableDamping = true;
       if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4 || this.flight) return;
       move(event);
       const hit = this.pick(this.pointer.ndc);
@@ -1334,9 +1399,14 @@ export class SiteScene {
     element.addEventListener('pointerleave', leave);
     element.addEventListener('pointerdown', press);
     element.addEventListener('pointerup', release);
+    const cancel = () => {
+      this.controls.enableDamping = true;
+    };
+    element.addEventListener('pointercancel', cancel);
     this.unbindPointer = () => {
       element.removeEventListener('keydown', keys);
       element.removeEventListener('contextmenu', menu);
+      element.removeEventListener('pointercancel', cancel);
       element.removeEventListener('pointermove', move);
       element.removeEventListener('pointerleave', leave);
       element.removeEventListener('pointerdown', press);

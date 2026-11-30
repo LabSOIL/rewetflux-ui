@@ -132,9 +132,14 @@ describe('SidePanel cross-section', () => {
     expect(toggle()).toBeUndefined();
   });
 
-  it('opens under the 3D layers button in 3D, on until pressed', async () => {
+  const layersButton = () => [...container.querySelectorAll('button')].find(b => b.textContent.includes('3D layers'));
+
+  it('starts with the 3D layers off in 3D, and opens the cross-section under the button once pressed', async () => {
     await render(true);
-    const layers = [...container.querySelectorAll('button')].find(b => b.textContent.includes('3D layers'));
+    expect(container.querySelector('[data-testid="layers"]').textContent).toBe('false');
+    expect(toggle()).toBeUndefined();
+    await act(async () => layersButton().dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const layers = layersButton();
     expect(layers.nextElementSibling).toBe(toggle());
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     expect(toggle().textContent).toContain('On');
@@ -148,7 +153,8 @@ describe('SidePanel cross-section', () => {
 
   it('sets the layers from the button without closing the scene, and hides the cut and spacing while off', async () => {
     await render(true);
-    const layers = [...container.querySelectorAll('button')].find(b => b.textContent.includes('3D layers'));
+    const layers = layersButton();
+    await act(async () => layers.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(container.querySelector('[data-testid="layers"]').textContent).toBe('true');
     await act(async () => layers.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(container.querySelector('[data-testid="layers"]').textContent).toBe('false');
@@ -188,6 +194,8 @@ describe('SidePanel cross-section', () => {
     act(() => root.unmount());
     root = createRoot(container);
     await render(true);
+    expect(container.querySelector('input[aria-label="Layer spacing"]')).toBeNull();
+    await act(async () => layersButton().dispatchEvent(new MouseEvent('click', { bubbles: true })));
     const slider = container.querySelector('input[aria-label="Layer spacing"]');
     const section = slider.closest('.spacing-section');
     expect(toggle().nextElementSibling).toBe(section);

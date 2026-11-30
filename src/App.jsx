@@ -6,6 +6,7 @@ import MapView from './components/maps/MapView';
 import BottomBar from './components/BottomBar';
 import { getArea, getSeasonalAt } from './data';
 import { SEASONS } from './utils/seasons';
+import { PROFILE_TYPE_FOR_DATA } from './utils/colourMap';
 import { SelectionProvider, useSelection } from './contexts/SelectionContext';
 import { ViewProvider } from './contexts/ViewContext';
 import { siteView } from './utils/siteView';
@@ -43,7 +44,7 @@ function SiteMap() {
     if (!activeArea) return { min: 0, max: 1 };
     
     // Over every season, so that a colour stands for the same potential whichever season shows.
-    const redoxSensors = activeArea.sensors.filter(s => s.profile_type === 'redox');
+    const redoxSensors = activeArea.sensors.filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA.Redox);
     const allValues = redoxSensors
       .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, 'redox', depth, key)))
       .filter(v => v != null);

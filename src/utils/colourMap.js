@@ -33,6 +33,13 @@ const LEGEND_TITLES = {
   Redox: 'Redox [mV]',
 };
 
+/** The sensor profile type whose positions carry each layer's markers, on the 2D map and in the 3D scene. */
+export const PROFILE_TYPE_FOR_DATA = {
+  Temperature: 'chamber',
+  Moisture: 'chamber',
+  Redox: 'redox',
+};
+
 /**
  * The legend of a variable drawn as a layer (`Temperature`, `Moisture` or `Redox`), or null for any
  * other: its title, colour scale and range. Temperature and moisture span `values`, rounded outwards,

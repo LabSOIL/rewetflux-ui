@@ -5,7 +5,7 @@ import { getSurroundings, getTerrain } from '../../data/terrain';
 import { useSelection } from '../../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView } from '../../contexts/ViewContext';
 import { theme } from '../../theme';
-import { getColorScale, positionColour, valueText, variableLegend } from '../../utils/colourMap';
+import { PROFILE_TYPE_FOR_DATA, getColorScale, variableLegend } from '../../utils/colourMap';
 import { openingSeason } from '../../utils/seasons';
 import { BASEMAP_LAYERS } from '../maps/basemap';
 import Legend from '../maps/Legend';
@@ -19,6 +19,7 @@ import {
   readingRange,
   ringCoverage,
 } from './fields';
+import { positionDots } from './dots';
 import { cutLine, ringCentre } from './geo';
 import ProfilePanel from './ProfilePanel';
 import { signal, useSignal } from './signal';
@@ -43,7 +44,7 @@ const FADE_MS = 200;
 const FLATTEN_MS = 500;
 const FOV = 30;
 
-const LAYER_FOR_VARIABLE = { temperature: 'Temperature', moisture: 'Moisture' };
+const LAYER_FOR_VARIABLE = { temperature: 'Temperature', moisture: 'Moisture', redox: 'Redox' };
 
 // The site in local metres: its ground, polygon, raster grid and the positions, from the built-in data.
 function siteModel() {
@@ -248,36 +249,26 @@ export default function Site3D() {
 
   const rasters = useMemo(() => cachedRasters(model, season), [model, season]);
 
-  // Temperature and moisture colour the position dots by their value at the depth and season,
-  // on the legend the 2D map draws; redox shows in the slices, the other variables in neither.
+  // Every variable colours the position dots by its value at the depth and season, on the legend
+  // the 2D map draws it on, from the sensors its markers are drawn at. Redox's legend is the slices'.
   const redox = variable === 'redox';
   const layer = LAYER_FOR_VARIABLE[variable];
-  const dotted = layer === 'Temperature' || layer === 'Moisture';
   const { legend, colours, reading } = useMemo(() => {
-    if (redox) {
-      return {
-        legend: {
+    if (!layer) return { legend: null, colours: {}, reading: null };
+    const sensors = model.sensors.filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[layer]);
+    const scale = redox
+      ? {
           ...variableLegend('Redox'),
           colorScale: rasters.scale,
           minVal: Math.round(rasters.range.min),
           maxVal: Math.round(rasters.range.max),
-        },
-        colours: {},
-      };
-    }
-    if (!dotted) return { legend: null, colours: {} };
-    const chambers = model.sensors.filter(s => s.profile_type === 'chamber');
-    const values = chambers.flatMap(s =>
-      SEASONS.map(({ key }) => getSeasonalAt(s.id, layer.toLowerCase(), option, key)),
-    );
-    const scale = variableLegend(layer, { values });
-    const readings = new Map(chambers.map(s => [s.name, getSeasonalAt(s.id, layer.toLowerCase(), option, season)]));
-    return {
-      legend: scale,
-      colours: Object.fromEntries([...readings].map(([name, value]) => [name, positionColour(scale, value)])),
-      reading: name => (readings.has(name) ? valueText(layer, readings.get(name), option) : null),
-    };
-  }, [redox, dotted, layer, model, option, season, rasters]);
+        }
+      : variableLegend(layer, {
+          // Over every season, so that a colour stands for the same value whichever season shows.
+          values: sensors.flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, layer.toLowerCase(), option, key))),
+        });
+    return { legend: scale, ...positionDots({ layer, legend: scale, sensors, depth: option, season }) };
+  }, [redox, layer, model, option, season, rasters]);
 
   // The cut line at a direction in degrees, with the samples along the block for the layers' face
   // and the profile, and along the whole surroundings for the landscape's face.
@@ -317,6 +308,8 @@ export default function Site3D() {
   // Past the ground the scene hands over at once, flat or not; the latest handler is read when it fires.
   const leavePast = useRef(() => {});
   leavePast.current = () => view.leave3D({ quick: true });
+  // Whether the 3D layers are on, as the scene last heard it; the scene starts in this state.
+  const layersOn = useRef(view.layers);
   useEffect(() => {
     const onCompass = (azimuth, polar) => compass.set([azimuth, polar]);
     // The distance at which the scene shows the ground at the map's scale at the flat zoom.
@@ -327,6 +320,7 @@ export default function Site3D() {
       ...model,
       spacing: DEFAULT_LAYER_SPACING,
       flat,
+      layers: layersOn.current,
       onPastGround: () => leavePast.current(),
       onHover: hover.set,
       onPick: selectOption,
@@ -378,10 +372,11 @@ export default function Site3D() {
     scene.current.setRasters({ ...rasters, grid: model.grid });
   }, [rasters, model]);
 
+  // The slices, their labels and the probes show only with the 3D layers on, and only for redox.
   useEffect(() => {
     scene.current.setSelectedDepth(redox ? option : null);
-    scene.current.setLayersShown(redox);
-  }, [redox, option]);
+    scene.current.setLayersShown(redox && view.layers);
+  }, [redox, option, view.layers]);
 
   useEffect(() => {
     scene.current.setPositionColours(colours);
@@ -391,7 +386,6 @@ export default function Site3D() {
     scene.current.setCut(cutOn ? { cutAt, angle: cut.angle, offset: cut.offset } : null);
   }, [cutOn, cutAt, cut]);
 
-  const layersOn = useRef(view.layers);
   useEffect(() => {
     if (layersOn.current === view.layers) return;
     layersOn.current = view.layers;
@@ -412,9 +406,9 @@ export default function Site3D() {
           site.setSteering(true);
           setPhase('open');
         };
-        // From the map, it flies from above to the oblique view; opened by a link, it stays straight
-        // down where the map opened, with the layers flat until the user tilts.
-        if (view.from) site.flyTo(site.obliqueView(), opened);
+        // Opened by the 3D layers button, it flies from above to the oblique view; otherwise it stays
+        // straight down where the map was, looking like the map until the layers are turned on.
+        if (view.from && view.layers) site.flyTo(site.obliqueView(), opened);
         else opened();
       }, SHOW_MS);
       return () => clearTimeout(timer);

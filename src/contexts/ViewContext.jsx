@@ -55,7 +55,8 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const [baseId, setBaseId] = useState(DEFAULT_BASEMAP_ID);
   const [returnTo, setReturnTo] = useState(null);
   const [crossSection, setCrossSection] = useState(true);
-  const [layers, setLayers] = useState(initially3D);
+  // The 3D layers start off, so the scene first looks like the map; the rail button turns them on.
+  const [layers, setLayers] = useState(false);
   const [layerSpacing, setLayerSpacing] = useState(DEFAULT_LAYER_SPACING);
 
   const open3D = useCallback(view => {
