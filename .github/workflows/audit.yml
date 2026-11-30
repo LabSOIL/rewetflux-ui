@@ -1,0 +1,29 @@
+name: Audit
+
+# Audits yarn.lock, the lockfile the Dockerfile installs from. Scheduled runs
+# that fail are emailed by GitHub to the owner of the workflow's cron schedule.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  push:
+    branches: [main]
+    paths: [yarn.lock, package.json]
+  pull_request:
+    paths: [yarn.lock, package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  yarn-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      # yarn 1 exits with a bitmask of the severities found (8 high, 16
+      # critical); --level high reports only those, so any finding fails.
+      - name: Audit production dependencies
+        run: yarn audit --groups dependencies --level high

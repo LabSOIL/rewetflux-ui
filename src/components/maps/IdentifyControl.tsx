@@ -12,6 +12,57 @@ proj4.defs(
   '+towgs84=674.374,15.056,405.346,0,0,0,0 +units=m +no_defs +type=crs'
 )
 
+type IdentifyProperties = {
+  litho_de?: string
+  description_de?: string
+  litho_fr?: string
+  description_fr?: string
+}
+
+function textElement(tag: string, text: string, style?: string, bold?: string) {
+  const el = document.createElement(tag)
+  if (style) el.setAttribute('style', style)
+  if (bold) {
+    el.append(textElement('strong', bold), ' ')
+  }
+  el.append(document.createTextNode(text))
+  return el
+}
+
+// Builds the popup as DOM: every value from the identify response is set as
+// text, so markup in the response is shown literally and never parsed.
+export function identifyPopupContent(p: IdentifyProperties): HTMLElement {
+  const root = document.createElement('div')
+  root.setAttribute('style', 'font-size:0.9rem; line-height:1.3')
+  root.append(
+    textElement('div', p.litho_de || '–', undefined, 'Deutsch:'),
+    textElement('div', p.description_de || '', 'margin-bottom:0.5em'),
+  )
+  const hr = document.createElement('hr')
+  hr.setAttribute('style', 'margin:0.5em 0')
+  root.append(
+    hr,
+    textElement('div', p.litho_fr || '–', undefined, 'Français:'),
+    textElement('div', p.description_fr || ''),
+  )
+
+  const source = document.createElement('div')
+  source.setAttribute(
+    'style',
+    `margin-top:0.75em; font-size:0.8rem; color:${theme.mutedOnLight}`,
+  )
+  const em = document.createElement('em')
+  const link = document.createElement('a')
+  link.href = 'https://www.swisstopo.admin.ch/en/geological-model-2d-geocover'
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.textContent = 'SwissTopo GeoCover'
+  em.append('Source: ', link)
+  source.append(em)
+  root.append(source)
+  return root
+}
+
 export default function IdentifyControl({
   targetLayerName = 'SwissTopo Lithology GeoCover',
 }) {
@@ -67,30 +118,7 @@ export default function IdentifyControl({
         const feature = json.results && json.results[0]
         if (!feature) return
 
-        const p = feature.properties
-        const titleDe = p.litho_de || '–'
-        const descDe = p.description_de || ''
-        const titleFr = p.litho_fr || '–'
-        const descFr = p.description_fr || ''
-
-        const html = `
-          <div style="font-size:0.9rem; line-height:1.3">
-            <div><strong>Deutsch:</strong> ${titleDe}</div>
-            <div style="margin-bottom:0.5em">${descDe}</div>
-            <hr style="margin:0.5em 0"/>
-            <div><strong>Français:</strong> ${titleFr}</div>
-            <div>${descFr}</div>
-            <div style="margin-top:0.75em; font-size:0.8rem; color:${theme.mutedOnLight}">
-              <em>Source:
-                <a href="https://www.swisstopo.admin.ch/en/geological-model-2d-geocover"
-                   target="_blank"
-                   rel="noopener noreferrer">
-                  SwissTopo GeoCover
-                </a>
-              </em>
-            </div>
-          </div>
-        `
+        const html = identifyPopupContent(feature.properties)
         L.popup()
           .setLatLng(e.latlng)
           .setContent(html)
