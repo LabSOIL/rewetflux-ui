@@ -26,6 +26,15 @@
     transform: translate(-50%, -50%);
     color: var(--muted);
     font-size: var(--font-size-large);
+    /* Said only if the wait is long enough to need it; a prepared scene shows before it does. */
+    opacity: 0;
+    animation: site3d-loading-in 200ms ease 1s forwards;
+}
+
+@keyframes site3d-loading-in {
+    to {
+        opacity: 1;
+    }
 }
 
 /* Its own stacking context: the labels' depth order stays under the card and the panels */
@@ -193,4 +202,35 @@
 
 .site3d-attribution a {
     color: var(--accent-text);
+}
+
+/* The 2D map's hover label, placed as Leaflet places a label on top: centred above its anchor. */
+.site3d-map-tooltip {
+    z-index: 3;
+    transform: translate(-50%, -100%);
+    /* Leaflet's default tooltip opacity. */
+    opacity: 0.9;
+}
+
+/* With the layers off the scene stands in for the map: its translucent basemap over the map's underlay. */
+.site3d-canvas.map-look {
+    background: var(--map-underlay);
+}
+
+/* The map's tower icon in the scene: a point at the tower's foot, the image placed from its anchor. */
+.site3d-tower-icon {
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.site3d-tower-icon img {
+    position: absolute;
+    filter: drop-shadow(0 0 1px var(--white)) drop-shadow(0 0 1px var(--white));
+}
+
+/* The scale bar takes the type the map's container gives its own. */
+.site3d-scale {
+    font-size: 0.75rem;
+    line-height: 1.5;
 }

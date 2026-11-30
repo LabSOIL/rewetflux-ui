@@ -9,6 +9,7 @@ import { MAX_ZOOM } from './basemap';
 import { applySiteOpeningView, panelReach } from './siteOpeningView';
 import { REOPEN_MARGIN, mercator, withinGround } from '../site3d/geo';
 import { mapViewOf, useView, zoomFor } from '../../contexts/ViewContext';
+import { SCALE_MAX_WIDTH, areaColour } from './mapStyle';
 import './MapView.css';
 
 const Site3D = lazy(() => import('../site3d/Site3D'));
@@ -123,8 +124,11 @@ export default function MapView({
   const [map, setMap] = useState(null);
   // Stable, so the recentring effect runs on the signal alone and not on every render.
   const recenterHandled = useCallback(() => setShouldRecenter(false), [setShouldRecenter]);
+  // Opening straight into the scene, the map stays hidden until the scene shows, so only one of
+  // the two is ever seen loading; from the map, the scene fades in over it.
+  const awaiting3D = view != null && view.mode === '3d' && !view.shown && !view.from;
   return (
-    <div className={`map-view${view?.shown ? ' three-d' : ''}`}>
+    <div className={`map-view${view?.shown ? ' three-d' : ''}${awaiting3D ? ' awaiting-3d' : ''}`}>
       <MapContainer
         ref={setMap}
         bounds={extent}
@@ -142,7 +146,7 @@ export default function MapView({
         <RegisterMap />
         <BaseLayers baseId={baseId} />
         <Pane name="rasterPane" style={{ zIndex: 450 }} />
-        <ScaleControl imperial={false} maxWidth={250} />
+        <ScaleControl imperial={false} maxWidth={SCALE_MAX_WIDTH} />
         <CatchmentLayers
           areas={areas}
           activeAreaId={activeAreaId}
@@ -161,7 +165,7 @@ export default function MapView({
       </MapContainer>
       {view && view.mode !== '2d' && (
         <Suspense fallback={null}>
-          <Site3D />
+          <Site3D areaColour={areaColour(activeAreaId != null, defaultColour)} />
         </Suspense>
       )}
       <BaseSwitcher baseId={baseId} onBase={setBaseId} />

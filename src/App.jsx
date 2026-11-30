@@ -4,12 +4,11 @@ import 'leaflet/dist/leaflet.css';
 import SidePanel from './components/SidePanel';
 import MapView from './components/maps/MapView';
 import BottomBar from './components/BottomBar';
-import { getArea, getSeasonalAt } from './data';
-import { SEASONS } from './utils/seasons';
-import { PROFILE_TYPE_FOR_DATA } from './utils/colourMap';
+import { getArea } from './data';
 import { SelectionProvider, useSelection } from './contexts/SelectionContext';
 import { ViewProvider } from './contexts/ViewContext';
 import { siteView } from './utils/siteView';
+import { redoxRange as redoxRangeOf } from './utils/redoxRange';
 import { theme } from './theme';
 
 // The map layer a selectable variable draws; the fluxes have no marker layer yet.
@@ -43,18 +42,7 @@ function SiteMap() {
     const activeArea = areas.find(a => a.id === activeAreaId);
     if (!activeArea) return { min: 0, max: 1 };
     
-    // Over every season, so that a colour stands for the same potential whichever season shows.
-    const redoxSensors = activeArea.sensors.filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA.Redox);
-    const allValues = redoxSensors
-      .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, 'redox', depth, key)))
-      .filter(v => v != null);
-    
-    if (allValues.length === 0) return { min: 0, max: 1 };
-    
-    return {
-      min: Math.min(...allValues),
-      max: Math.max(...allValues),
-    };
+    return redoxRangeOf(activeArea.sensors, depth);
   }, [areas, activeAreaId, selectedData, depth]);
 
   const selectArea = (id, recenter = false) => {

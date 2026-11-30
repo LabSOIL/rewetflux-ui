@@ -81,6 +81,8 @@ export const theme = {
   // The 3D scene: the backdrop the map fades out to, and the soil of a cut face, near the surface and deeper.
   backdrop: '#3b414c',
   backdropEdge: '#1c1f25',
+  // Under the basemap's half-transparent tiles, on the 2D map and in the scene while it stands in for it.
+  mapUnderlay: '#dddddd',
   soilCut: '#5d4636',
   soilCutDeep: '#3b2c22',
   // The ground before its basemap loads, the probes, the tower, and the light from below.

@@ -39,9 +39,12 @@ export async function basemapCanvas(layers, [x0, y0, x1, y1], zoom, blank) {
         tiles.push(loadImage(url).then(image => ({ image, tx, ty })));
       }
     }
+    // Each layer at its own opacity over the blank, as the map's tile layers draw over its underlay.
+    context.globalAlpha = layer.opacity ?? 1;
     for (const { image, tx, ty } of await Promise.all(tiles)) {
       if (image) context.drawImage(image, tx * size - left, ty * size - top, size, size);
     }
   }
+  context.globalAlpha = 1;
   return canvas;
 }

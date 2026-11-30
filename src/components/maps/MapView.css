@@ -222,3 +222,13 @@
     opacity: 0;
     pointer-events: none;
 }
+
+/* While the scene is opened straight away, the map waits under the backdrop, unseen. */
+.map-view.awaiting-3d .leaflet-container {
+    visibility: hidden;
+}
+
+/* Under the tiles, which are half transparent; the scene draws the same underlay while it stands in for the map. */
+.map-view .leaflet-container {
+    background: var(--map-underlay);
+}

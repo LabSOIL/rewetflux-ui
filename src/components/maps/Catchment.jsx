@@ -12,8 +12,8 @@ import 'leaflet/dist/leaflet.css';
 import { PROFILE_TYPE_FOR_DATA, positionColour, valueText as valueTextOf, variableLegend } from '../../utils/colourMap';
 import { getSeasonalAt } from '../../data';
 import { SEASONS } from '../../utils/seasons';
-import { theme } from '../../theme';
 import { flyToClearOfPanels } from './siteOpeningView';
+import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerPathOptions } from './mapStyle';
 
 const VARIABLE_FOR_DATA = {
   Temperature: 'temperature',
@@ -106,10 +106,7 @@ export function CatchmentLayers({
           <React.Fragment key={area.id}>
             <Polygon
               positions={positions}
-              pathOptions={{
-                fillOpacity: 0.25,
-                color: isActive ? theme.selectedArea : defaultColour,
-              }}
+              pathOptions={areaPathOptions(areaColour(isActive, defaultColour))}
               eventHandlers={{
                 add: e => e.target.bringToBack(),
                 click: () => !isActive && onAreaClick(area.id, true),
@@ -140,11 +137,11 @@ export function CatchmentLayers({
                     <CircleMarker
                       key={sensor.id}
                       center={[lat, lon]}
-                      pathOptions={{ color: clr, fillColor: clr, fillOpacity: 1 }}
-                      radius={8}
+                      pathOptions={markerPathOptions(clr)}
+                      radius={MARKER_RADIUS}
                     >
                       {/* Its name and value on hover, as in the 3D view; nothing opens on a click. */}
-                      <Tooltip direction="top" offset={[0, -8]}>
+                      <Tooltip direction="top" offset={[0, -MARKER_TOOLTIP_OFFSET]}>
                         <strong>{sensor.name}</strong>
                         <br />
                         {valueText}

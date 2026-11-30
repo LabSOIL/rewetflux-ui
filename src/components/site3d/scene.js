@@ -6,6 +6,11 @@ import { frameDecision } from './frames';
 import { bearing, densifyRing, innerPoint, insideRing, labelCorner, offsetThrough, ringCentre, ringSpan, viewCutAngle, viewFootprint, withinGround, LEAVE_MARGIN } from './geo';
 import { TOWER_HEIGHT, symbolScale } from './tower';
 import { theme } from '../../theme';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_OUTER_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
+import { getTowerIcon } from '../../data/tower';
 
 // Scene axes: x east, y metres above the terrain base, z south.
 const FOV = 30;
@@ -35,9 +40,8 @@ const TURN_ICON =
   '<path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z" />';
 // Hovering picks at most this often, and never while the view is dragged.
 const PICK_MS = 100;
-// The position dots keep the 2D map's marker size on screen at every distance: its radius of 8
-// pixels plus half its 3-pixel outline.
-const DOT_PIXELS = 9.5;
+// The position dots keep the 2D map's marker size on screen at every distance.
+const DOT_PIXELS = MARKER_OUTER_PIXELS;
 const DOT_RADIUS = 1.1;
 // How near the pointer must come to a dot's edge, or to the tower's upright, to hover it, in pixels.
 const HOVER_PIXELS = 6;
@@ -202,7 +206,7 @@ function makeLabel(text, onClick) {
  * for a frame with `invalidate()`, and the frames run while a source keeps moving.
  */
 export class SiteScene {
-  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
+  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, zoomOf, onGroundScale, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
     this.container = container;
     this.terrain = terrain;
     this.ring = ring;
@@ -211,6 +215,10 @@ export class SiteScene {
     this.pastGround = false;
     this.onPick = onPick;
     this.onCompass = onCompass;
+    // The map zoom for a ground resolution in metres per pixel, and a listener for that resolution.
+    this.zoomOf = zoomOf;
+    this.onGroundScale = onGroundScale;
+    this.groundScale = null;
     this.onCutSamples = onCutSamples;
     this.onCut = onCut;
     this.cutActive = false;
@@ -357,14 +365,45 @@ export class SiteScene {
       wallGeometry(this.edge, heightAt, GROUND_SLAB, () => SOIL.clone()),
       this.track(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'basemap'),
     );
-    const outline = new THREE.Line(
-      lineGeometry(this.edge.map(([e, n]) => [e, heightAt(e, n) + 0.2, -n])),
-      this.track(new THREE.LineBasicMaterial({ color: theme.white, transparent: true, opacity: 0.85 }), 'basemap'),
+    // The outline is drawn in screen pixels, as wide as the 2D map's.
+    const outlineGeometry = new LineGeometry();
+    outlineGeometry.setPositions(this.edge.flatMap(([e, n]) => [e, heightAt(e, n) + 0.2, -n]));
+    this.disposables.push(outlineGeometry);
+    const outline = new Line2(
+      outlineGeometry,
+      this.track(new LineMaterial({
+          color: theme.white,
+          linewidth: AREA_STROKE_PIXELS,
+          worldUnits: false,
+          resolution: new THREE.Vector2(this.container.clientWidth || 1, this.container.clientHeight || 1),
+        }), 'basemap'),
     );
     this.groundParts = [this.surface, wall, outline];
     this.groundMaterials = [this.surface.material, wall.material];
+    this.outline = outline;
+    // The polygon's fill as the 2D map draws it, a wash of its colour over the basemap, shown
+    // while the layers are off and the scene stands in for the map.
+    this.areaColour = areaColour(true);
+    this.polygonFill = new THREE.Mesh(
+      this.geometry,
+      this.track(
+        new THREE.MeshBasicMaterial({
+          color: this.areaColour,
+          alphaMap: this.insideMask,
+          transparent: true,
+          opacity: AREA_FILL_OPACITY,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+        'basemap',
+      ),
+    );
+    this.polygonFill.visible = !this.layersShown;
+    this.polygonFill.renderOrder = 1;
     this.context.add(this.blockAround);
-    this.scene.add(...this.groundParts);
+    this.scene.add(...this.groundParts, this.polygonFill);
   }
 
   // The coarser ground around the block, placed in the block's frame and base, with a hole where
@@ -401,11 +440,11 @@ export class SiteScene {
 
   buildPositions(positions) {
     const geometry = new THREE.SphereGeometry(DOT_RADIUS, 16, 12);
-    this.dots = positions.map(({ name, x, y }) => {
+    this.dots = positions.map(({ id, name, x, y }) => {
       // Unlit, so a dot shows its legend colour as the 2D marker does.
       const dot = new THREE.Mesh(geometry, this.track(new THREE.MeshBasicMaterial({ color: theme.white }), 'basemap'));
       dot.position.set(x, this.terrain.heightAt(x, y) + DOT_RADIUS, -y);
-      dot.userData = { kind: 'position', name, ground: this.terrain.heightAt(x, y) };
+      dot.userData = { kind: 'position', name, id, ground: this.terrain.heightAt(x, y) };
       this.scene.add(dot);
       return dot;
     });
@@ -414,11 +453,13 @@ export class SiteScene {
 
   /**
    * Colours the position dots by name: a hex for a value, null for none (the no-data colour), and
-   * white for a name left out, as when the variable has no colours.
+   * white for a name left out, as when the variable has no colours. `shown`, a set of sensor ids,
+   * keeps only those dots, as the map draws markers only for the chosen variable's sensors.
    */
-  setPositionColours(colours) {
+  setPositionColours(colours, shown = null) {
     for (const dot of this.dots) {
-      const { name } = dot.userData;
+      const { name, id } = dot.userData;
+      dot.visible = !shown || shown.has(id);
       const colour = name in colours ? (colours[name] ?? theme.noData) : theme.white;
       dot.material.color.set(colour);
     }
@@ -429,6 +470,7 @@ export class SiteScene {
   setLayersShown(shown) {
     this.layersShown = shown;
     this.probes.visible = shown;
+    this.applyMapLook();
     this.layout();
     this.invalidate();
   }
@@ -442,7 +484,43 @@ export class SiteScene {
     this.tower.position.set(e, this.terrain.heightAt(e, n), -n);
     this.tower.userData = { kind: 'tower', name: 'Tower' };
     this.scene.add(this.tower);
+    // While the scene stands in for the map, the map's own tower icon, its foot on the spot.
+    const icon = getTowerIcon();
+    const holder = document.createElement('div');
+    holder.className = 'site3d-tower-icon';
+    const image = document.createElement('img');
+    image.src = icon.url;
+    image.alt = '';
+    holder.append(image);
+    this.towerIcon = new CSS2DObject(holder);
+    this.towerIcon.position.copy(this.tower.position);
+    this.towerIcon.userData = { layout: icon, image, scale: null };
+    this.scene.add(this.towerIcon);
     this.invalidate();
+  }
+
+  // The ground's metres per screen pixel, looking straight down from the camera's distance.
+  metresPerPixel() {
+    const height = this.container.clientHeight || 1;
+    return (2 * this.currentView().radius * Math.tan((FOV / 2) * (Math.PI / 180))) / height;
+  }
+
+  // The tower as the map draws it while the layers are off: its icon at the map's size for the
+  // zoom, or nothing where the map hides it; with the layers on, the model.
+  placeTowerIcon() {
+    if (!this.towerIcon) return;
+    const map = !this.layersShown;
+    const scale = map && this.zoomOf ? towerScale(this.zoomOf(this.metresPerPixel())) : null;
+    this.tower.visible = !map;
+    this.towerIcon.visible = scale != null;
+    const { layout, image } = this.towerIcon.userData;
+    if (scale == null || scale === this.towerIcon.userData.scale) return;
+    this.towerIcon.userData.scale = scale;
+    const [width, height] = layout.size.map(v => v * scale);
+    image.width = width;
+    image.height = height;
+    image.style.left = `${-layout.anchor[0] * scale}px`;
+    image.style.top = `${-layout.anchor[1] * scale}px`;
   }
 
   // The tower keeps its minimum height on screen however far the camera is.
@@ -458,7 +536,8 @@ export class SiteScene {
     const viewport = this.container.clientHeight || 1;
     for (const dot of this.dots ?? []) {
       const distance = this.camera.position.distanceTo(dot.position);
-      const pixels = (DOT_RADIUS * viewport) / (distance * Math.tan((FOV * Math.PI) / 360));
+      // The viewport's half height spans distance · tan(fov / 2) at the dot.
+      const pixels = (DOT_RADIUS * viewport) / (2 * distance * Math.tan((FOV * Math.PI) / 360));
       const scale = DOT_PIXELS / pixels;
       dot.scale.setScalar(scale);
       dot.position.y = dot.userData.ground + DOT_RADIUS * scale;
@@ -482,7 +561,20 @@ export class SiteScene {
       const at = screen(dot.position);
       if (!at) continue;
       const gap = Math.hypot(at[0] - px, at[1] - py) - DOT_PIXELS;
-      if (gap <= HOVER_PIXELS && (!best || gap < best.gap)) best = { gap, hit: dot.userData };
+      if (gap <= HOVER_PIXELS && (!best || gap < best.gap)) best = { gap, hit: dot.userData, anchor: [at[0], at[1] - DOT_PIXELS + 1.5] };
+    }
+    if (this.towerIcon?.visible) {
+      const foot = screen(this.towerIcon.position);
+      const { layout, scale } = this.towerIcon.userData;
+      if (foot) {
+        const left = foot[0] - layout.anchor[0] * scale;
+        const top = foot[1] - layout.anchor[1] * scale;
+        const dx = Math.max(left - px, 0, px - (left + layout.size[0] * scale));
+        const dy = Math.max(top - py, 0, py - (top + layout.size[1] * scale));
+        const gap = Math.hypot(dx, dy) - HOVER_PIXELS;
+        // The map's label for the tower sits at the icon's top.
+        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData, anchor: [foot[0], top] };
+      }
     }
     if (this.tower?.visible) {
       const foot = screen(this.tower.position);
@@ -491,10 +583,11 @@ export class SiteScene {
         const [dx, dy] = [top[0] - foot[0], top[1] - foot[1]];
         const t = Math.max(0, Math.min(1, ((px - foot[0]) * dx + (py - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
         const gap = Math.hypot(foot[0] + t * dx - px, foot[1] + t * dy - py) - TOWER_HOVER_PIXELS;
-        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData };
+        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData, anchor: top };
       }
     }
-    return best && best.hit;
+    // The anchor is where the 2D map's hover label would sit: above the marker, or over the tower.
+    return best && { ...best.hit, anchor: best.anchor };
   }
 
   canvasTexture(canvas) {
@@ -505,6 +598,34 @@ export class SiteScene {
   }
 
   /** The basemap drawn over the block, as a canvas spanning the terrain's bounds. */
+  /** The polygon's colour, as the 2D map draws the area. */
+  setAreaColour(colour) {
+    this.areaColour = colour;
+    this.applyMapLook();
+  }
+
+  // Without the layers the scene draws as the 2D map does: the basemap unlit, so its tiles show as
+  // they are, and the polygon filled and outlined in its colour. With them, the ground is lit and
+  // the outline white over the slices.
+  applyMapLook() {
+    const map = !this.layersShown;
+    this.polygonFill.visible = map;
+    this.polygonFill.material.color.set(this.areaColour);
+    this.outline.material.color.set(map ? this.areaColour : theme.white);
+    for (const mesh of [this.surface, this.blockAround, this.around]) {
+      const material = mesh?.material;
+      if (!material?.map) continue;
+      const level = mesh === this.surface ? 1 : this.shade;
+      if (material.emissiveMap !== material.map) {
+        material.emissiveMap = material.map;
+        material.needsUpdate = true;
+      }
+      material.color.setScalar(map ? 0 : level);
+      material.emissive.setScalar(map ? level : 0);
+    }
+    this.invalidate();
+  }
+
   setBasemap(canvas) {
     const texture = this.canvasTexture(canvas);
     this.surface.material.map?.dispose();
@@ -512,9 +633,7 @@ export class SiteScene {
       mesh.material.map = texture;
       mesh.material.needsUpdate = true;
     }
-    this.surface.material.color.set(theme.white);
     this.setShade(this.shade);
-    this.invalidate();
   }
 
   /**
@@ -543,7 +662,6 @@ export class SiteScene {
     this.around.material.map = this.canvasTexture(canvas);
     this.around.material.needsUpdate = true;
     this.setShade(this.shade);
-    this.invalidate();
   }
 
   /**
@@ -635,15 +753,21 @@ export class SiteScene {
         const next = now < target ? Math.min(target, now + PEEL_STEP) : Math.max(target, now - PEEL_STEP);
         moved = true;
         material.userData.peel = next;
-        material.transparent = next < 1;
-        material.depthWrite = next === 1;
-        material.opacity = next;
-        // An alpha-masked layer keeps its edge as it fades: the mask cut-off falls with the opacity.
-        if (material.alphaTest > 0) material.alphaTest = 0.5 * next;
-        material.needsUpdate = true;
+        this.applyOpacity(material);
       }
     }
     return moved;
+  }
+
+  // A material's opacity, from its peel.
+  applyOpacity(material) {
+    const opacity = material.userData.peel ?? 1;
+    material.transparent = opacity < 1;
+    material.depthWrite = opacity === 1;
+    material.opacity = opacity;
+    // An alpha-masked layer keeps its edge as it fades: the mask cut-off falls with the opacity.
+    if (material.alphaTest > 0) material.alphaTest = 0.5 * opacity;
+    material.needsUpdate = true;
   }
 
   applySelection() {
@@ -688,10 +812,7 @@ export class SiteScene {
   /** The share of their colour the block's edges and the surroundings are drawn at, once they carry a basemap. */
   setShade(shade) {
     this.shade = shade;
-    for (const mesh of [this.blockAround, this.around]) {
-      if (mesh.material.map) mesh.material.color.setScalar(shade);
-    }
-    this.invalidate();
+    this.applyMapLook();
   }
 
   /** The slices' spacing at full tilt, in metres per 10 cm of depth. */
@@ -1296,6 +1417,12 @@ export class SiteScene {
     this.placeDepthLabels();
     this.scaleTower();
     this.scaleDots();
+    this.placeTowerIcon();
+    const groundScale = this.metresPerPixel();
+    if (this.groundScale == null || Math.abs(groundScale / this.groundScale - 1) > 0.002) {
+      this.groundScale = groundScale;
+      this.onGroundScale?.(groundScale);
+    }
     if (this.cut && this.plane.distanceToPoint(this.camera.position) > 0) this.plane.negate();
     this.renderer.clear();
     this.renderer.render(this.context, this.camera);
@@ -1316,8 +1443,8 @@ export class SiteScene {
   pick(ndc) {
     const near = this.pickNear(ndc);
     if (near) {
-      const { kind, name } = near;
-      return { kind, name };
+      const { kind, name, anchor } = near;
+      return { kind, name, anchor };
     }
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, this.camera);
@@ -1338,6 +1465,8 @@ export class SiteScene {
       if ((hit.object.material.userData.peel ?? 1) < 0.5) continue;
       if (kind === 'ground' || kind === 'slice') {
         if (!insideRing([e, n], this.ring)) continue;
+        // The 2D map reads nothing off the ground, so neither does the scene while it stands in for it.
+        if (kind === 'ground' && !this.layersShown) return null;
         if (kind === 'ground') return { kind, elevation: this.terrain.base + this.terrain.heightAt(e, n) };
         const depth = hit.object.userData.depth;
         return { kind, depth, value: this.fields[DEPTHS.indexOf(depth)]?.(e, n) };
@@ -1422,6 +1551,7 @@ export class SiteScene {
     this.labels.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.outline?.material.resolution.set(width, height);
     this.invalidate();
   }
 
