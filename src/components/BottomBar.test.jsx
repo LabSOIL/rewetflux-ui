@@ -82,7 +82,13 @@ describe('BottomBar', () => {
       thumb().focus();
       thumb().dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     });
-    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter');
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter, no data');
+  });
+
+  it('dims the seasons without a reading of the variable shown', async () => {
+    await render(sensors, temperature);
+    const opacity = [...container.querySelectorAll('.MuiSlider-markLabel')].map(l => getComputedStyle(l).opacity);
+    expect(opacity).toEqual(['0.45', '0.45', '1', '1']);
   });
 
   it('shows the selected label light teal and bold', async () => {

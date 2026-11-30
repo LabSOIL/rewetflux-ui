@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createDataSource } from './index';
+import { createDataSource, seasonsWithData } from './index';
 import measurements from './measurements.json';
 
 const fixture = {
@@ -223,6 +223,13 @@ describe('latest and seasonal values per position', () => {
     expect(source.getSeasonalDays('chamber-runs', 'ch4', 'uncovered', 'summer')).toEqual([]);
     expect(source.getSeasonalDays('tms-gap', 'temperature', 15, 'summer')).toEqual(['2025-07-15']);
     expect(source.getSeasonalDays('unknown', 'redox', 5, 'autumn')).toEqual([]);
+  });
+
+  it('getSeasonsWithData lists the seasons in which any position has a reading at the option', () => {
+    expect(source.getSeasonsWithData('co2', 'uncovered')).toEqual(['spring', 'summer']);
+    expect(source.getSeasonsWithData('ch4', 'covered')).toEqual(['spring']);
+    expect(source.getSeasonsWithData('redox', 5)).toEqual(['autumn']);
+    expect(seasonsWithData([], 'co2', 'uncovered')).toEqual([]);
   });
 
   it('getSeasonalAt leaves out missing values and gives null for a season, depth or position without readings', () => {

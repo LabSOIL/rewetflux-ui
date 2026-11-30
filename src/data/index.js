@@ -1,5 +1,5 @@
 import measurements from './measurements.json';
-import { seasonOf } from '../utils/seasons';
+import { SEASONS, seasonOf } from '../utils/seasons';
 
 const hasRows = rows => Array.isArray(rows) && rows.length > 0;
 const hasProfile = profile =>
@@ -94,6 +94,13 @@ const seasonalAtDepth = (sensor, variable, option, season) =>
 const seasonalDaysOf = (sensor, variable, option, season) =>
   [...new Set(seasonalReadings(sensor, variable, option, season).map(r => r.day))].sort();
 
+/** The keys of the seasons in which any of `sensors` has a reading of a variable at an option. */
+export function seasonsWithData(sensors, variable, option) {
+  return SEASONS.filter(({ key }) => sensors.some(sensor => seasonalReadings(sensor, variable, option, key).length > 0)).map(
+    ({ key }) => key,
+  );
+}
+
 const LATEST = {
   redox: latestRedox,
   temperature: sensor => latestLoggerValue(sensor, 'soil_temperature'),
@@ -181,6 +188,7 @@ export function createDataSource(document) {
     getLatest: latest,
     getSeasonalAt: seasonalAt,
     getSeasonalDays: seasonalDays,
+    getSeasonsWithData: (variable, option) => seasonsWithData(sensors, variable, option),
     getSeasonalRedoxProfiles: seasonalRedoxProfiles,
   };
 }

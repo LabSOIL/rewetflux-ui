@@ -3,15 +3,20 @@ import { useSelection } from '../contexts/SelectionContext';
 import { SEASONS } from '../utils/seasons';
 import { FONT_SIZE, RADIUS, RAIL_WIDTH, theme } from '../theme';
 
-// One stop per season, evenly spaced, as the data holds one value per season.
-const MARKS = SEASONS.map((season, index) => ({ value: index, label: season.label }));
+// One stop per season, evenly spaced, as the data holds one value per season; a season with no
+// reading of the variable shown is dimmed and says so.
+const marksFor = withData =>
+  SEASONS.map((season, index) => ({
+    value: index,
+    label: withData.has(season.key) ? season.label : <span title="No data this season">{season.label}</span>,
+  }));
 
 /** Whether the bottom bar shows: whenever a variable is selected, as every variable has seasons. */
 export const hasSeasonBar = variable => variable != null;
 
 /** Bottom bar that steps the map through the seasons. */
 export default function BottomBar() {
-  const { variable, season, selectSeason } = useSelection();
+  const { variable, season, withData, selectSeason } = useSelection();
   if (!hasSeasonBar(variable)) return null;
 
   const value = SEASONS.findIndex(s => s.key === season);
@@ -23,21 +28,28 @@ export default function BottomBar() {
         min={0}
         max={SEASONS.length - 1}
         step={1}
-        marks={MARKS}
+        marks={marksFor(withData)}
         value={value}
         onChange={handleChange}
         valueLabelDisplay="off"
-        getAriaValueText={index => SEASONS[index].label}
+        getAriaValueText={index => SEASONS[index].label + (withData.has(SEASONS[index].key) ? '' : ', no data')}
         aria-label="Season"
-        sx={sliderSx(value)}
+        sx={sliderSx(value, SEASONS.flatMap((s, index) => (withData.has(s.key) ? [] : [index])))}
       />
     </div>
   );
 }
 
 // The framework's slider styling: the track hidden, a teal thumb, every stop a teal mark,
-// the labels white and the selected label light teal and bold.
-function sliderSx(selected) {
+// the labels white and the selected label light teal and bold; the stops of seasons without data dimmed.
+function sliderSx(selected, empty) {
+  const label = index => `& .MuiSlider-markLabel[data-index="${index}"]`;
+  const dimmed = Object.fromEntries(
+    empty.flatMap(index => [
+      [label(index), { opacity: 0.45, ...(index === selected && { color: theme.accentText, fontWeight: 'bold' }) }],
+      [`& .MuiSlider-mark[data-index="${index}"]`, { opacity: 0.45 }],
+    ]),
+  );
   return {
     flex: 1,
     color: theme.accent,
@@ -47,7 +59,8 @@ function sliderSx(selected) {
     '& .MuiSlider-thumb:focus, & .MuiSlider-thumb:active, & .MuiSlider-thumb:hover': { boxShadow: 'none' },
     '& .MuiSlider-mark': { backgroundColor: theme.accent },
     '& .MuiSlider-markLabel': { color: theme.white, fontSize: FONT_SIZE.body },
-    [`& .MuiSlider-markLabel[data-index="${selected}"]`]: { color: theme.accentText, fontWeight: 'bold' },
+    [label(selected)]: { color: theme.accentText, fontWeight: 'bold' },
+    ...dimmed,
   };
 }
 
