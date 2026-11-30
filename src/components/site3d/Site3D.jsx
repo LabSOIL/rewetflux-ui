@@ -36,9 +36,6 @@ const SURROUNDINGS_CELLS = 512;
 const BASEMAP_ZOOM = 19;
 // The surroundings' basemap zoom: about 1.6 m a pixel, 1600 px across, which uploads without a stall.
 const SURROUNDINGS_ZOOM = 16;
-// The generated variation as a share of the readings' range.
-const NOISE_SHARE = 0.3;
-const NOISE_SEED = 7;
 const CUT_SAMPLES = 240;
 const LANDSCAPE_SAMPLES = 400;
 const SHOW_MS = 120;
@@ -158,14 +155,14 @@ export function prepare(baseId) {
   for (const step of prepareSteps(baseId)) step();
 }
 
-// The rasters by season: generated once, ahead of opening for the season the map opens on.
+// The rasters by season: painted once, ahead of opening for the season the map opens on.
 const rasterCache = new Map();
 const cachedRasters = (model, season) => {
   if (!rasterCache.has(season)) rasterCache.set(season, seasonRasters(model, season));
   return rasterCache.get(season);
 };
 
-// The generated rasters of one season: a field per depth through the probe readings, painted over the grid.
+// The interpolated rasters of one season: a field per depth through the probe readings, painted over the grid.
 function seasonRasters(model, season) {
   const { toLocal } = model.terrain.frame;
   const probes = getSeasonalRedoxProfiles(season).map(p => {
@@ -175,7 +172,7 @@ function seasonRasters(model, season) {
   const range = readingRange(probes) ?? { min: -1, max: 1 };
   const scale = getColorScale('redox', range.min, range.max);
   const colour = colourLookup(value => hexChannels(scale(value).hex()), range.min, range.max);
-  const fields = DEPTHS.map((_, k) => depthField(probes, k, NOISE_SHARE * (range.max - range.min), NOISE_SEED));
+  const fields = DEPTHS.map((_, k) => depthField(probes, k));
   return {
     probes,
     fields,
@@ -200,7 +197,7 @@ function mapView(model, from) {
 function tooltipText(hover, reading) {
   if (hover.kind === 'slice') {
     return Number.isFinite(hover.value)
-      ? `${hover.depth} cm: ${Math.round(hover.value)} mV (generated)`
+      ? `${hover.depth} cm: ${Math.round(hover.value)} mV (interpolated)`
       : `${hover.depth} cm: no data`;
   }
   if (hover.kind === 'probe') {

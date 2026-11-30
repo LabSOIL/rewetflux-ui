@@ -21,7 +21,7 @@ const GRID = { width: 16, height: 16, halfWidth: 40, halfHeight: 40 };
 describe('depthField', () => {
   it('passes through every probe reading at its position', () => {
     DEPTHS.forEach((_, depthIndex) => {
-      const field = depthField(PROBES, depthIndex, 80);
+      const field = depthField(PROBES, depthIndex);
       for (const probe of PROBES) {
         if (probe.values[depthIndex] == null) continue;
         expect(field(probe.x, probe.y)).toBe(probe.values[depthIndex]);
@@ -29,25 +29,22 @@ describe('depthField', () => {
     });
   });
 
-  it('gives the same values for the same inputs and other values for another seed', () => {
-    const points = [[0, 0], [7.5, -3.2], [-18, 19]];
-    const first = points.map(p => depthField(PROBES, 2, 80, 4)(...p));
-    const again = points.map(p => depthField(PROBES, 2, 80, 4)(...p));
-    const other = points.map(p => depthField(PROBES, 2, 80, 5)(...p));
-    expect(again).toEqual(first);
-    expect(other).not.toEqual(first);
-  });
-
-  it('stays within the readings when it carries no noise', () => {
-    const field = depthField(PROBES, 0, 0);
+  it('stays within the readings', () => {
+    const field = depthField(PROBES, 0);
     for (const [x, y] of [[0, 0], [-30, 30], [25, -25]]) {
       expect(field(x, y)).toBeGreaterThanOrEqual(-150);
       expect(field(x, y)).toBeLessThanOrEqual(300);
     }
   });
 
+  it('is the mean of two readings midway between them, with nothing added', () => {
+    const field = depthField([{ x: -10, y: 0, values: [100] }, { x: 10, y: 0, values: [300] }], 0);
+    expect(field(0, 0)).toBeCloseTo(200);
+    expect(field(0, 25)).toBeCloseTo(200);
+  });
+
   it('is NaN everywhere when no probe has a reading at the depth', () => {
-    const field = depthField([{ x: 0, y: 0, values: [null, null, null, null] }], 1, 80);
+    const field = depthField([{ x: 0, y: 0, values: [null, null, null, null] }], 1);
     expect(field(1, 1)).toBeNaN();
   });
 });

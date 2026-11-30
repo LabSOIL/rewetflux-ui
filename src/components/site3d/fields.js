@@ -3,49 +3,13 @@ import { insideRing } from './geo';
 /** The depths in cm the slices are drawn at, shallowest first. */
 export const DEPTHS = [5, 15, 25, 35];
 
-// The generated variation: its length scale in metres, the distance over which it fades in from
-// a probe, and the noise distance between adjacent depths, small so neighbouring slices look alike.
-const NOISE_LENGTH = 45;
-const PROBE_REACH = 14;
-const DEPTH_STEP = 0.45;
-
-function hash(i, j, k, seed) {
-  let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1) ^ Math.imul(k, 0x9e3779b1) ^ Math.imul(seed, 0x85ebca77);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
-  h ^= h >>> 15;
-  return ((h >>> 0) / 0xffffffff) * 2 - 1;
-}
-
-const smooth = t => t * t * (3 - 2 * t);
-const lerp = (a, b, t) => a + (b - a) * t;
-
-function noise(x, y, z, seed) {
-  const i = Math.floor(x);
-  const j = Math.floor(y);
-  const k = Math.floor(z);
-  const u = smooth(x - i);
-  const v = smooth(y - j);
-  const w = smooth(z - k);
-  const c = (a, b, d) => hash(i + a, j + b, k + d, seed);
-  return lerp(
-    lerp(lerp(c(0, 0, 0), c(1, 0, 0), u), lerp(c(0, 1, 0), c(1, 1, 0), u), v),
-    lerp(lerp(c(0, 0, 1), c(1, 0, 1), u), lerp(c(0, 1, 1), c(1, 1, 1), u), v),
-    w,
-  );
-}
-
-const fractal = (x, y, z, seed) =>
-  (noise(x, y, z, seed) + 0.5 * noise(2 * x + 17.3, 2 * y - 9.1, 2 * z, seed) + 0.25 * noise(4 * x - 5.7, 4 * y + 3.3, 4 * z, seed)) /
-  1.75;
-
 /**
- * A generated field at one depth: inverse-distance weighting of the probes' readings there, plus
- * seeded noise of `amplitude` that fades out towards each probe, so the field passes through every
- * reading. `probes` are [{ x, y, values }] with `values[depthIndex]` null where a probe has none.
- * Returns (x, y) => value; NaN everywhere when no probe has a reading at the depth.
+ * The field at one depth: inverse-distance weighting (power 2) of the probes' readings there, so it
+ * passes through every reading and stays within them. `probes` are [{ x, y, values }] with
+ * `values[depthIndex]` null where a probe has none. Returns (x, y) => value; NaN everywhere when no
+ * probe has a reading at the depth.
  */
-export function depthField(probes, depthIndex, amplitude, seed = 1) {
+export function depthField(probes, depthIndex) {
   const points = probes
     .filter(p => Number.isFinite(p.values[depthIndex]))
     .map(p => [p.x, p.y, p.values[depthIndex]]);
@@ -53,16 +17,13 @@ export function depthField(probes, depthIndex, amplitude, seed = 1) {
   return (x, y) => {
     let weights = 0;
     let sum = 0;
-    let nearest = Infinity;
     for (const [px, py, value] of points) {
       const d2 = (x - px) ** 2 + (y - py) ** 2;
       if (d2 < 1e-12) return value;
       weights += 1 / d2;
       sum += value / d2;
-      nearest = Math.min(nearest, d2);
     }
-    const reach = 1 - Math.exp(-nearest / PROBE_REACH ** 2);
-    return sum / weights + amplitude * reach * fractal(x / NOISE_LENGTH, y / NOISE_LENGTH, depthIndex * DEPTH_STEP, seed);
+    return sum / weights;
   };
 }
 
