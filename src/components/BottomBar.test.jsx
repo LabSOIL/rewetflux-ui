@@ -60,51 +60,46 @@ describe('BottomBar', () => {
     expect(getComputedStyle(container.querySelector('.bottom-bar')).left).toBe(`${RAIL_WIDTH + 10}px`);
   });
 
-  it('labels each flux campaign with its short date', async () => {
-    await render([{ id: 'a', flux_data: flux(['2030-03-02', '2030-03-03', '2030-05-20']) }], {
-      variable: 'co2',
-      option: 'uncovered',
-    });
-    expect(labels()).toEqual(['2 Mar', '20 May']);
+  const thumb = () => container.querySelector('.bottom-bar input[type="range"]');
+  const temperature = { variable: 'temperature', option: 5 };
+  const sensors = [{ id: 'a', tms_profiles: [logger('2030-07-28', 45)] }];
+
+  it('steps through the four seasons, evenly spaced, whatever the data', async () => {
+    await render(sensors, temperature);
+    expect(labels()).toEqual(['Winter', 'Spring', 'Summer', 'Autumn']);
+    const left = [...marks()].map(m => parseFloat(m.style.left));
+    expect(left).toEqual([0, 100 / 3, 200 / 3, 100].map(v => expect.closeTo(v, 5)));
   });
 
-  it('gives every stop of a daily layer a mark and labels only the first of each month', async () => {
-    await render([{ id: 'a', tms_profiles: [logger('2030-07-28', 45)] }], {
-      variable: 'temperature',
-      option: 5,
-      date: '2030-08-15',
+  it('opens on the season of the latest reading and names it for assistive technology', async () => {
+    await render(sensors, temperature);
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Autumn');
+  });
+
+  it('moves to the season picked', async () => {
+    await render(sensors, temperature);
+    await act(async () => {
+      thumb().focus();
+      thumb().dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     });
-    expect(marks()).toHaveLength(45);
-    expect(labels()).toEqual(['Aug', 'Sep']);
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter');
   });
 
   it('shows the selected label light teal and bold', async () => {
-    await render([{ id: 'a', tms_profiles: [logger('2030-07-28', 45)] }], {
-      variable: 'temperature',
-      option: 5,
-      date: '2030-09-01',
-    });
-    const selected = [...container.querySelectorAll('.MuiSlider-markLabel')].find(l => l.textContent === 'Sep');
+    await render(sensors, { ...temperature, season: 'summer' });
+    const selected = [...container.querySelectorAll('.MuiSlider-markLabel')].find(l => l.textContent === 'Summer');
     expect(getComputedStyle(selected).color).toBe(LIGHT_TEAL);
     expect(getComputedStyle(selected).fontWeight).toBe('700');
   });
 
   it('draws the bar opaque', async () => {
-    await render([{ id: 'a', tms_profiles: [logger('2030-07-28', 45)] }], {
-      variable: 'temperature',
-      option: 5,
-      date: '2030-09-01',
-    });
+    await render(sensors, temperature);
     const opacity = getComputedStyle(container.querySelector('.bottom-bar')).opacity;
     expect(opacity === '' || opacity === '1').toBe(true);
   });
 
-  it('writes the selected date beside a daily layer\'s bar', async () => {
-    await render([{ id: 'a', tms_profiles: [logger('2030-07-28', 45)] }], {
-      variable: 'temperature',
-      option: 5,
-      date: '2030-08-15',
-    });
-    expect(container.querySelector('.bottom-bar').textContent).toContain('15 Aug 2030');
+  it('writes no date beside the bar', async () => {
+    await render(sensors, temperature);
+    expect(container.querySelector('.bottom-bar').textContent).toBe('WinterSpringSummerAutumn');
   });
 });

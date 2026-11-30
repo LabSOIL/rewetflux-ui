@@ -19,7 +19,7 @@
 }
 
 /* The view controls, the same over the map and the 3D scene: zoom at the bottom right, as tall as
-   the date bar beside it (30px to 101px up), and Reset view above, level with the
+   the season bar beside it (30px to 101px up), and Reset view above, level with the
    basemap switcher (115px up) */
 .view-controls {
     position: absolute;
@@ -160,7 +160,7 @@
     font-size: var(--font-size-small);
 }
 
-/* The basemap switcher: at the bottom left, 115px up, clear of the date bar,
+/* The basemap switcher: at the bottom left, 115px up, clear of the season bar,
    over the 3D scene as well as the map; a thumbnail of the layer it switches to, named across its foot */
 .map-basemap {
     position: absolute;

@@ -182,33 +182,6 @@
   color: var(--accent-text);
 }
 
-/* A strip across the foot of the card that fades in on hover. */
-.landing-card-detail {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  padding: 14px 20px;
-  background: color-mix(in srgb, var(--backdrop-edge) 92%, transparent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-
-.landing-card-detail p {
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--text);
-}
-
-.landing-card:hover .landing-card-detail,
-.landing-card:focus-visible .landing-card-detail {
-  opacity: 1;
-  transition-delay: 0.35s;
-}
-
 /* ---------- Footer ---------- */
 /* The video's pause button and the imagery credit at the left, the funders' logos apart at the right. */
 .landing-footer {
@@ -270,10 +243,13 @@
   opacity: 1;
 }
 
-/* Every logo at one height, its width following its own shape. */
+/*
+ * Every logo at one height, its width following its own shape; a logo taller than it is wide
+ * stands taller (`--logo-scale`, from partners.js), or its lettering would be too small to read.
+ */
 .landing-logos img {
   display: block;
-  height: 44px;
+  height: calc(44px * var(--logo-scale, 1));
   width: auto;
 }
 
@@ -292,10 +268,10 @@
 .landing-overlay-card {
   position: relative;
   box-sizing: border-box;
-  width: 80vw;
-  max-width: 1100px;
-  height: 80vh;
-  height: 80dvh;
+  width: 90vw;
+  max-width: 1320px;
+  height: 88vh;
+  height: 88dvh;
   overflow-y: auto;
   padding: clamp(16px, 3.5vh, 36px) clamp(16px, 3.5vw, 44px);
   background: var(--panel);
@@ -331,22 +307,23 @@
 /*
  * The description's one size, which the overlay sets to the largest at which it fits on the card
  * (fit.js); everything inside is in em so that it scales with it. Wide cards set the site and the
- * partners side by side, which shortens the page.
+ * measuring across scales side by side, which shortens the page.
  */
 .landing-overlay-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.4em 2.5em;
+  gap: 1.2em 2.5em;
   font-size: 1rem;
 }
 
 @container (min-width: 720px) {
   .landing-overlay-body {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       'header header'
-      'site partnered'
+      'site scales'
       'measured measured'
+      'partnered partnered'
       'footer footer';
   }
 
@@ -356,6 +333,10 @@
 
   .landing-overlay-site {
     grid-area: site;
+  }
+
+  .landing-overlay-scales {
+    grid-area: scales;
   }
 
   .landing-overlay-partnered {
@@ -383,16 +364,15 @@
 }
 
 .landing-overlay-card h2 {
-  margin: 0.1em 0 0.25em;
-  font-size: 2.6em;
+  margin: 0 0 0.2em;
+  font-size: 2.2em;
   font-weight: 500;
   color: var(--white);
 }
 
 .landing-overlay-lead {
-  max-width: 44em;
   margin: 0;
-  font-size: 1.2em;
+  font-size: 1.1em;
   line-height: 1.5;
   color: var(--text-strong);
 }
@@ -420,6 +400,11 @@
   color: var(--link);
 }
 
+/* The intro above the three measurement boxes. */
+.landing-overlay-measured > p {
+  margin-bottom: 0.75em;
+}
+
 .landing-overlay-measures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14em, 1fr));
@@ -443,9 +428,33 @@
   margin: 0;
 }
 
+/* The partners' logos in a row, sized in em so that they scale with the text. */
 .landing-overlay-partners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1em 2.5em;
   margin: 0;
-  padding-left: 1.2em;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-overlay-partners a {
+  display: block;
+  line-height: 0;
+  opacity: 0.85;
+  transition: opacity 0.25s ease;
+}
+
+.landing-overlay-partners a:hover,
+.landing-overlay-partners a:focus-visible {
+  opacity: 1;
+}
+
+.landing-overlay-partners img {
+  display: block;
+  height: calc(2.6em * var(--logo-scale, 1));
+  width: auto;
 }
 
 .landing-overlay-footer {
@@ -487,9 +496,8 @@
   visibility: hidden;
 }
 
-/* The copy of the map card that grows to fill the window: only the map, without its title or strip. */
-.landing-expander .landing-card-title,
-.landing-expander .landing-card-detail {
+/* The copy of the map card that grows to fill the window: only the map, without its title. */
+.landing-expander .landing-card-title {
   display: none;
 }
 
@@ -520,15 +528,6 @@
     transform: none;
   }
 
-  .landing-card-detail {
-    opacity: 1;
-  }
-
-  /* The about card already carries its text; the strip would cover it. */
-  .landing-card-about .landing-card-detail {
-    display: none;
-  }
-
   .landing-footer {
     flex-direction: column-reverse;
     gap: 16px;
@@ -543,7 +542,7 @@
   }
 
   .landing-logos img {
-    height: 32px;
+    height: calc(32px * var(--logo-scale, 1));
   }
 
   .landing-overlay-card {

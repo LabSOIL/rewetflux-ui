@@ -40,7 +40,7 @@ export const mapViewOf = map => {
  * `mode` is '2d', '3d' while the scene is open, or 'leaving' while it goes back to the map;
  * `shown` is true while the scene covers the map; `from` is the map's view when 3D opened;
  * `returnTo` is where the scene looked as it handed back, `{ lon, lat, metresPerPixel }`;
- * `crossSection` is whether the 3D view cuts through the ground and the slices, off each time
+ * `crossSection` is whether the 3D view cuts through the ground and the slices, on each time
  * the scene opens; `layerSpacing` is how far apart its slices hang, in metres per 10 cm of depth.
  * While the scene is open it registers its camera, `{ zoomIn, zoomOut, reset }`, in `camera`,
  * and sets its heading and tilt in radians, `[azimuth, polar]`, on the `compass` signal.
@@ -52,7 +52,7 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const [shown, setShown] = useState(initially3D);
   const [baseId, setBaseId] = useState(DEFAULT_BASEMAP_ID);
   const [returnTo, setReturnTo] = useState(null);
-  const [crossSection, setCrossSection] = useState(false);
+  const [crossSection, setCrossSection] = useState(true);
   const [layerSpacing, setLayerSpacing] = useState(DEFAULT_LAYER_SPACING);
 
   const open3D = useCallback(view => {
@@ -77,7 +77,7 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const closed = useCallback(() => {
     setShown(false);
     setMode('2d');
-    setCrossSection(false);
+    setCrossSection(true);
   }, []);
 
   const value = useMemo(

@@ -12,7 +12,7 @@ import { useSelection } from '../contexts/SelectionContext';
 import { useView } from '../contexts/ViewContext';
 import { theme } from '../theme';
 import { VARIABLES } from '../utils/selection';
-import { hasDateBar } from '../utils/stops';
+import { hasSeasonBar } from './BottomBar';
 import { useHoverPopup } from '../utils/hoverPopup';
 
 const spacingSx = {
@@ -22,7 +22,7 @@ const spacingSx = {
 };
 
 export default function SidePanel() {
-  const { variable, option, options, stops, selectVariable, selectOption } = useSelection();
+  const { variable, option, options, selectVariable, selectOption } = useSelection();
   const [activePanel, setActivePanel] = useState(null);
   const view = useView();
   const layers3D = view != null && view.mode !== '2d';
@@ -117,7 +117,7 @@ export default function SidePanel() {
           popupProps={variables.popupProps}
         />
       )}
-      {activePanel === 'info' && <InfoPanel onClose={close} hasTimeline={hasDateBar(stops)} />}
+      {activePanel === 'info' && <InfoPanel onClose={close} hasTimeline={hasSeasonBar(variable)} />}
     </div>
   );
 }

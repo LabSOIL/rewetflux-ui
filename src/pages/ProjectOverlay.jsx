@@ -4,6 +4,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { EXPAND, FADE, animates, boxTransform, prefersReducedMotion } from './expand';
 import { COPY } from '../copy';
 import { fitText } from './fit';
+import { PARTNERS } from './partners';
 import DeveloperCredit from '../components/DeveloperCredit';
 
 /**
@@ -89,8 +90,14 @@ export default function ProjectOverlay({ from, onClose }) {
             <p>{COPY.overlay.site}</p>
           </section>
 
+          <section className="landing-overlay-scales">
+            <h3>{COPY.overlay.scales.title}</h3>
+            <p>{COPY.overlay.scales.text}</p>
+          </section>
+
           <section className="landing-overlay-measured">
-            <h3>What is measured</h3>
+            <h3>{COPY.overlay.measured.title}</h3>
+            <p>{COPY.overlay.measured.text}</p>
             <dl className="landing-overlay-measures">
               {COPY.overlay.measures.map(m => (
                 <div key={m.name}>
@@ -104,30 +111,13 @@ export default function ProjectOverlay({ from, onClose }) {
           <section className="landing-overlay-partnered">
             <h3>Partners</h3>
             <ul className="landing-overlay-partners">
-              <li>
-                <a href="https://www.epfl.ch/labs/soil/" target="_blank" rel="noopener noreferrer">
-                  SOIL — Soil Biogeochemistry Laboratory, EPFL
-                </a>
-              </li>
-              <li>
-                <a href="https://www.epfl.ch/labs/change/" target="_blank" rel="noopener noreferrer">
-                  CHANGE — Laboratory of Catchment Hydrology and Geomorphology, EPFL
-                </a>
-              </li>
-              <li>
-                <a href="https://e4s.center/" target="_blank" rel="noopener noreferrer">
-                  E4S — Enterprise for Society Center
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://www.pronatura-lu.ch/de/balmoos-regeneration-hochmoor"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Pro Natura Luzern
-                </a>
-              </li>
+              {PARTNERS.map(p => (
+                <li key={p.alt}>
+                  <a href={p.href} target="_blank" rel="noopener noreferrer">
+                    <img src={p.src} alt={p.alt} style={p.scale ? { '--logo-scale': p.scale } : undefined} />
+                  </a>
+                </li>
+              ))}
             </ul>
           </section>
 

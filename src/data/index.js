@@ -1,4 +1,5 @@
 import measurements from './measurements.json';
+import { seasonOf } from '../utils/seasons';
 
 const hasRows = rows => Array.isArray(rows) && rows.length > 0;
 const hasProfile = profile =>
@@ -41,21 +42,33 @@ const REDOX_CHANNELS = {
 };
 const LOGGER_PARAMETERS = { temperature: 'soil_temperature', moisture: 'vwc' };
 
-// The latest value of a variable ('redox', 'temperature' or 'moisture') at one depth in cm, or null.
-function latestAtDepth(sensor, variable, depth) {
+const DAY_MS = 24 * 60 * 60 * 1000;
+const mean = values => {
+  const numbers = values.filter(v => typeof v === 'number');
+  return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null;
+};
+
+// A position's redox readings taken in a season.
+const redoxInSeason = (sensor, season) => (sensor.redox_data ?? []).filter(r => seasonOf(r.measured_on) === season);
+
+/**
+ * The value of a variable ('redox', 'temperature' or 'moisture') at one depth in cm over a season,
+ * or null: the mean of the readings taken in its three months. Data that comes aggregated by season
+ * holds one reading per season, which the mean returns as it is.
+ */
+function seasonalAtDepth(sensor, variable, depth, season) {
   if (variable === 'redox') {
     const channel = REDOX_CHANNELS[depth];
-    if (!channel || !hasRows(sensor.redox_data)) return null;
-    const latest = sensor.redox_data.reduce((a, r) =>
-      Date.parse(r.measured_on) > Date.parse(a.measured_on) ? r : a,
-    );
-    return latest[channel] ?? null;
+    return channel ? mean(redoxInSeason(sensor, season).map(r => r[channel])) : null;
   }
   const profile = (sensor.tms_profiles ?? [])
     .filter(hasProfile)
-    .find(p => p.parameters.some(q => q.depth_cm === depth));
+    .find(p => p.start && p.parameters.some(q => q.depth_cm === depth));
   const parameter = profile?.parameters.find(p => p.name === LOGGER_PARAMETERS[variable]);
-  return parameter?.values.findLast(v => typeof v === 'number') ?? null;
+  if (!parameter) return null;
+  const first = Date.parse(`${profile.start.slice(0, 10)}T00:00:00Z`);
+  const day = i => new Date(first + i * DAY_MS).toISOString();
+  return mean(parameter.values.filter((_, i) => seasonOf(day(i)) === season));
 }
 
 const LATEST = {
@@ -107,24 +120,19 @@ export function createDataSource(document) {
     return sensor ? LATEST[variable](sensor) : null;
   };
 
-  const latestAt = (id, variable, depth) => {
+  const seasonalAt = (id, variable, depth, season) => {
     const sensor = find(id);
-    return sensor ? latestAtDepth(sensor, variable, depth) : null;
+    return sensor ? seasonalAtDepth(sensor, variable, depth, season) : null;
   };
 
-  // Each position's latest redox reading taken from one day to another (inclusive), as mV by depth in cm.
-  const redoxProfiles = (from, to) =>
+  // Each position's redox over a season, as mV by depth in cm; positions without a reading in it are left out.
+  const seasonalRedoxProfiles = season =>
     sensors.flatMap(sensor => {
-      const rows = (sensor.redox_data ?? []).filter(r => {
-        const day = r.measured_on.slice(0, 10);
-        return day >= from && day <= to;
-      });
-      if (!rows.length) return [];
-      const reading = rows.reduce((a, r) => (Date.parse(r.measured_on) > Date.parse(a.measured_on) ? r : a));
+      if (!redoxInSeason(sensor, season).length) return [];
       const values = Object.fromEntries(
-        Object.entries(REDOX_CHANNELS).map(([depth, channel]) => [depth, reading[channel] ?? null]),
+        Object.keys(REDOX_CHANNELS).map(depth => [depth, seasonalAtDepth(sensor, 'redox', Number(depth), season)]),
       );
-      return [{ id: sensor.id, name: sensor.name, geom: sensor.geom, measured_on: reading.measured_on, values }];
+      return [{ id: sensor.id, name: sensor.name, geom: sensor.geom, values }];
     });
 
   return {
@@ -142,8 +150,8 @@ export function createDataSource(document) {
     getTemperature: tmsProfile,
     getMoisture: tmsProfile,
     getLatest: latest,
-    getLatestAt: latestAt,
-    getRedoxProfiles: redoxProfiles,
+    getSeasonalAt: seasonalAt,
+    getSeasonalRedoxProfiles: seasonalRedoxProfiles,
   };
 }
 
@@ -155,5 +163,5 @@ export const getRedox = source.getRedox;
 export const getTemperature = source.getTemperature;
 export const getMoisture = source.getMoisture;
 export const getLatest = source.getLatest;
-export const getLatestAt = source.getLatestAt;
-export const getRedoxProfiles = source.getRedoxProfiles;
+export const getSeasonalAt = source.getSeasonalAt;
+export const getSeasonalRedoxProfiles = source.getSeasonalRedoxProfiles;

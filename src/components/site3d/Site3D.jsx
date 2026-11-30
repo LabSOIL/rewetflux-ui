@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getArea, getRedoxProfiles } from '../../data';
+import { getArea, getSeasonalRedoxProfiles } from '../../data';
 import { getSurroundings, getTerrain } from '../../data/terrain';
 import { useSelection } from '../../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView } from '../../contexts/ViewContext';
 import { theme } from '../../theme';
 import { getColorScale } from '../../utils/colourMap';
-import { stops } from '../../utils/stops';
+import { openingSeason } from '../../utils/seasons';
 import { BASEMAP_LAYERS } from '../maps/basemap';
 import Legend from '../maps/Legend';
 import {
@@ -87,7 +87,7 @@ function siteModel() {
     positions,
     centre,
     reach: Math.max(...ring.map(([e, n]) => Math.hypot(e - centre[0], n - centre[1]))),
-    campaigns: stops('redox', { sensors }),
+    openingSeason: openingSeason('redox', sensors),
     surroundings: {
       terrain: around,
       grid: aroundGrid,
@@ -128,22 +128,21 @@ export function prepare(baseId) {
   const layers = layersOf(baseId);
   cachedCanvas(layers, model.terrain.frame.mercatorBounds, BASEMAP_ZOOM);
   cachedCanvas(layers, model.surroundings.terrain.frame.mercatorBounds, SURROUNDINGS_ZOOM);
-  const campaign = model.campaigns[model.campaigns.length - 1];
-  if (campaign) cachedRasters(model, campaign);
+  cachedRasters(model, model.openingSeason);
   loadTower();
 }
 
-// The rasters by campaign: generated once, ahead of opening for the latest campaign.
+// The rasters by season: generated once, ahead of opening for the season the map opens on.
 const rasterCache = new Map();
-const cachedRasters = (model, campaign) => {
-  if (!rasterCache.has(campaign.date)) rasterCache.set(campaign.date, campaignRasters(model, campaign));
-  return rasterCache.get(campaign.date);
+const cachedRasters = (model, season) => {
+  if (!rasterCache.has(season)) rasterCache.set(season, seasonRasters(model, season));
+  return rasterCache.get(season);
 };
 
-// The generated rasters of one campaign: a field per depth through the probe readings, painted over the grid.
-function campaignRasters(model, campaign) {
+// The generated rasters of one season: a field per depth through the probe readings, painted over the grid.
+function seasonRasters(model, season) {
   const { toLocal } = model.terrain.frame;
-  const probes = getRedoxProfiles(campaign.date, campaign.until).map(p => {
+  const probes = getSeasonalRedoxProfiles(season).map(p => {
     const [x, y] = toLocal(p.geom['4326'].x, p.geom['4326'].y);
     return { name: p.name, x, y, values: DEPTHS.map(d => p.values[d]) };
   });
@@ -208,7 +207,7 @@ function CutProfile({ profile, colour, base }) {
  */
 export default function Site3D() {
   const view = useView();
-  const { variable, option, date, selectVariable, selectOption } = useSelection();
+  const { variable, option, season, selectVariable, selectOption } = useSelection();
   const model = useMemo(cachedModel, []);
   const holder = useRef(null);
   const scene = useRef(null);
@@ -222,8 +221,7 @@ export default function Site3D() {
   const hover = useMemo(() => signal(null), []);
   const profile = useMemo(() => signal(null), []);
 
-  const campaign = model.campaigns.find(c => c.date === date) ?? model.campaigns[model.campaigns.length - 1];
-  const rasters = useMemo(() => cachedRasters(model, campaign), [model, campaign]);
+  const rasters = useMemo(() => cachedRasters(model, season), [model, season]);
 
   // The cut line at a direction in degrees, with the samples along the block for the layers' face
   // and the profile, and along the whole surroundings for the landscape's face.

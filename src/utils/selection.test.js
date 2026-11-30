@@ -16,7 +16,7 @@ const sensors = [
 
 describe('VARIABLES', () => {
   it('lists the three fluxes, redox, temperature and moisture', () => {
-    expect(VARIABLES.map(v => v.key)).toEqual(['co2', 'ch4', 'h2o', 'redox', 'temperature', 'moisture']);
+    expect(VARIABLES.map(v => v.key)).toEqual(['co2', 'ch4', 'redox', 'temperature', 'moisture']);
   });
 });
 
@@ -26,7 +26,7 @@ describe('optionsFor', () => {
   });
 
   it('offers covered and uncovered for each flux', () => {
-    for (const key of ['co2', 'ch4', 'h2o']) {
+    for (const key of ['co2', 'ch4']) {
       expect(optionsFor(key, sensors)).toEqual({ kind: 'setting', values: ['uncovered', 'covered'] });
     }
   });

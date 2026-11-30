@@ -1,10 +1,9 @@
-// What the side panel offers: six variables, each with the option that qualifies it
+// What the side panel offers: five variables, each with the option that qualifies it
 // (a depth in cm, or the chamber setting for a flux).
 
 export const VARIABLES = [
   { key: 'co2', label: 'CO₂ flux', kind: 'setting' },
   { key: 'ch4', label: 'CH₄ flux', kind: 'setting' },
-  { key: 'h2o', label: 'H₂O flux', kind: 'setting' },
   { key: 'redox', label: 'Redox', kind: 'depth' },
   { key: 'temperature', label: 'Temperature', kind: 'depth' },
   { key: 'moisture', label: 'Moisture', kind: 'depth' },

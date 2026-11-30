@@ -8,6 +8,7 @@ import { getArea } from './data';
 import { SelectionProvider } from './contexts/SelectionContext';
 import { RAIL_WIDTH } from './theme';
 import measurements from './data/measurements.json';
+import { seasonOf } from './utils/seasons';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.IntersectionObserver = class {
@@ -53,12 +54,14 @@ describe('App', () => {
     expect(bottom.map(b => b.textContent)).toEqual(['Info']);
   });
 
-  it('draws each redox position as a marker coloured by its latest reading', async () => {
-    const redoxPositions = measurements.areas[0].sensors.filter(s => s.redox_data.length > 0).length;
+  it('draws each redox position as a marker, coloured where it has readings in the season shown', async () => {
+    const redox = measurements.areas[0].sensors.filter(s => s.redox_data.length > 0);
+    const inWinter = redox.filter(s => s.redox_data.some(r => seasonOf(r.measured_on) === 'winter'));
     const markers = () => [...container.querySelectorAll('.leaflet-overlay-pane path[fill-opacity="1"]')];
-    await vi.waitFor(() => expect(markers()).toHaveLength(redoxPositions));
+    await vi.waitFor(() => expect(markers()).toHaveLength(redox.length));
     const valued = markers().filter(p => p.getAttribute('fill') !== '#000000');
-    expect(valued).toHaveLength(redoxPositions);
+    expect(inWinter.length).toBeGreaterThan(0);
+    expect(valued).toHaveLength(inWinter.length);
   });
 
   const railButton = label =>
@@ -69,7 +72,7 @@ describe('App', () => {
   it('opens a popup with a chip per variable, and a pick changes the selection and closes the popup', async () => {
     expect(container.querySelector('.popup')).toBeNull();
     await act(async () => railButton('Variable').click());
-    expect(chips()).toEqual(['CO\u2082 flux', 'CH\u2084 flux', 'H\u2082O flux', 'Redox', 'Temperature', 'Moisture']);
+    expect(chips()).toEqual(['CO\u2082 flux', 'CH\u2084 flux', 'Redox', 'Temperature', 'Moisture']);
     await act(async () => pickChip('Moisture'));
     expect(container.querySelector('.popup')).toBeNull();
     expect(railButton('Variable').querySelector('.current-selection').textContent).toBe('Moisture');
@@ -88,13 +91,12 @@ describe('App', () => {
     ]);
   });
 
-  it('shows the bottom bar on the selected layer\'s latest date and moves it when the layer changes', async () => {
+  it('opens the bottom bar on the season of the latest redox reading and keeps it when the layer changes', async () => {
     const thumb = () => container.querySelector('.bottom-bar input[type="range"]');
-    const at = () => new Date(Number(thumb().value)).toISOString().slice(0, 10);
-    expect(at()).toBe('2025-12-18');
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter');
     await act(async () => railButton('Variable').click());
     await act(async () => pickChip('Temperature'));
-    expect(at()).toBe('2025-09-25');
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter');
   });
 
   it('floats the bottom bar inset from the rail and the right edge', () => {
@@ -170,13 +172,13 @@ describe('SidePanel info popup position', () => {
     container.remove();
   });
 
-  it('sits above the date bar while the bar shows', async () => {
+  it('sits above the season bar while the bar shows', async () => {
     const popup = await openInfo({ variable: 'redox', option: 5 }, getArea().sensors);
     expect(popup.classList.contains('popup-bottom')).toBe(true);
     expect(popup.classList.contains('popup-bottom-no-timeline')).toBe(false);
   });
 
-  it('sits above the scale bar when no date bar shows', async () => {
+  it('sits above the scale bar when no season bar shows', async () => {
     const popup = await openInfo({ variable: null, option: null }, []);
     expect(popup.classList.contains('popup-bottom-no-timeline')).toBe(true);
     expect(popup.classList.contains('popup-bottom')).toBe(false);
@@ -210,7 +212,7 @@ describe('SidePanel.css', () => {
     expect(rule('.slot-label')).toMatch(/font-size:\s*var\(--font-size\)/);
   });
 
-  it('anchors the popup 115px above the bottom when the date bar shows, and 45px when it does not', () => {
+  it('anchors the popup 115px above the bottom when the season bar shows, and 45px when it does not', () => {
     expect(rule('.popup.popup-bottom')).toMatch(/bottom:\s*115px/);
     expect(rule('.popup.popup-bottom-no-timeline')).toMatch(/bottom:\s*45px/);
   });

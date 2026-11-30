@@ -71,6 +71,7 @@ export default function MapView({
   centroid,
   defaultColour,
   depth,
+  season,
   redoxMin,
   redoxMax,
 }) {
@@ -111,6 +112,7 @@ export default function MapView({
           centroid={centroid}
           defaultColour={defaultColour}
           depth={depth}
+          season={season}
           redoxMin={redoxMin}
           redoxMax={redoxMax}
         />

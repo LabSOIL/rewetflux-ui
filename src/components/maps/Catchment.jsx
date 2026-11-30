@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Popup,
   Polygon,
   CircleMarker,
   Tooltip,
@@ -12,7 +11,8 @@ import MapCard from './MapCard';
 import chroma from 'chroma-js';
 import 'leaflet/dist/leaflet.css';
 import { colormap, getColorScale, getPalette } from '../../utils/colourMap';
-import { getLatestAt } from '../../data';
+import { getSeasonalAt } from '../../data';
+import { SEASONS } from '../../utils/seasons';
 import { theme } from '../../theme';
 import { flyToClearOfPanels } from './siteOpeningView';
 
@@ -38,6 +38,7 @@ export function CatchmentLayers({
   centroid,
   defaultColour,
   depth,
+  season,
   redoxMin,
   redoxMax,
 }) {
@@ -86,7 +87,8 @@ export function CatchmentLayers({
         : areas.flatMap(a => a.sensors)
       )
         .filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[dataOption])
-        .map(s => getLatestAt(s.id, VARIABLE_FOR_DATA[dataOption], depth))
+        // Over every season, so that a colour stands for the same value whichever season shows.
+        .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_DATA[dataOption], depth, key)))
         .filter(v => typeof v === 'number');
 
       if (sensorVals.length) {
@@ -173,29 +175,29 @@ export function CatchmentLayers({
                   const { x: lon, y: lat } = c;
 
                   let clr;
-                  let popupContent;
+                  let valueText;
 
                   if (dataOption === 'Redox') {
-                    const value = getLatestAt(sensor.id, 'redox', depth);
+                    const value = getSeasonalAt(sensor.id, 'redox', depth, season);
                     clr = value != null ? getColor(value) : defaultColour;
-                    popupContent = value != null
+                    valueText = value != null
                       ? `${value.toFixed(1)} mV at ${depth} cm`
                       : 'No data';
                   } else if (dataOption === 'Temperature') {
-                    const value = getLatestAt(sensor.id, 'temperature', depth);
+                    const value = getSeasonalAt(sensor.id, 'temperature', depth, season);
                     clr = value != null ? getColor(value) : defaultColour;
-                    popupContent = value != null
+                    valueText = value != null
                       ? `${value.toFixed(1)} °C`
                       : 'No data';
                   } else if (dataOption === 'Moisture') {
-                    const value = getLatestAt(sensor.id, 'moisture', depth);
+                    const value = getSeasonalAt(sensor.id, 'moisture', depth, season);
                     clr = value != null ? getColor(value) : defaultColour;
-                    popupContent = value != null
+                    valueText = value != null
                       ? `${(value * 100).toFixed(1)} %`
                       : 'No data';
                   } else {
                     clr = defaultColour;
-                    popupContent = 'No data';
+                    valueText = 'No data';
                   }
 
                   return (
@@ -205,11 +207,12 @@ export function CatchmentLayers({
                       pathOptions={{ color: clr, fillColor: clr, fillOpacity: 1 }}
                       radius={8}
                     >
-                      <Popup>
+                      {/* Its name and value on hover, as in the 3D view; nothing opens on a click. */}
+                      <Tooltip direction="top" offset={[0, -8]}>
                         <strong>{sensor.name}</strong>
-                        <br /><br />
-                        {popupContent}
-                      </Popup>
+                        <br />
+                        {valueText}
+                      </Tooltip>
                     </CircleMarker>
                   );
                 })

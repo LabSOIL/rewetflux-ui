@@ -1,36 +1,34 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { optionsFor, selectVariable } from '../utils/selection';
-import { defaultStop, stopOnChange, stops } from '../utils/stops';
+import { openingSeason } from '../utils/seasons';
 
 const SelectionContext = createContext(null);
 
-/** Holds the selected variable and its option (depth in cm, or chamber setting) and the selected date for the panel and the map. */
+/**
+ * Holds the selected variable, its option (depth in cm, or chamber setting) and the selected season
+ * for the panel and the map. The season opens on the one of the variable's latest reading, and stays
+ * as the variable changes, so every variable can be compared in the same season.
+ */
 export function SelectionProvider({ sensors, initial = { variable: 'redox', option: 5 }, children }) {
-  const area = useMemo(() => ({ sensors }), [sensors]);
   const [selection, setSelection] = useState(() => ({
     ...initial,
-    date: initial.date ?? defaultStop(initial.variable, { sensors }),
+    season: initial.season ?? openingSeason(initial.variable, sensors),
   }));
 
   const selectVariableKey = useCallback(
-    variable =>
-      setSelection(current => ({
-        ...selectVariable(current, variable, sensors),
-        date: stopOnChange(current.date, current.variable, variable, area),
-      })),
-    [sensors, area],
+    variable => setSelection(current => ({ ...current, ...selectVariable(current, variable, sensors) })),
+    [sensors],
   );
   const selectOption = useCallback(
     option => setSelection(current => ({ ...current, option })),
     [],
   );
-  const selectDate = useCallback(date => setSelection(current => ({ ...current, date })), []);
-  const layerStops = useMemo(() => stops(selection.variable, area), [selection.variable, area]);
+  const selectSeason = useCallback(season => setSelection(current => ({ ...current, season })), []);
   const options = useMemo(() => optionsFor(selection.variable, sensors), [selection.variable, sensors]);
 
   const value = useMemo(
-    () => ({ ...selection, options, stops: layerStops, selectVariable: selectVariableKey, selectOption, selectDate }),
-    [selection, options, layerStops, selectVariableKey, selectOption, selectDate],
+    () => ({ ...selection, options, selectVariable: selectVariableKey, selectOption, selectSeason }),
+    [selection, options, selectVariableKey, selectOption, selectSeason],
   );
   return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
 }

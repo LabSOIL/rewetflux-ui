@@ -4,7 +4,8 @@ import 'leaflet/dist/leaflet.css';
 import SidePanel from './components/SidePanel';
 import MapView from './components/maps/MapView';
 import BottomBar from './components/BottomBar';
-import { getArea, getLatestAt } from './data';
+import { getArea, getSeasonalAt } from './data';
+import { SEASONS } from './utils/seasons';
 import { SelectionProvider, useSelection } from './contexts/SelectionContext';
 import { ViewProvider } from './contexts/ViewContext';
 import { siteView } from './utils/siteView';
@@ -28,7 +29,7 @@ export default function App() {
 }
 
 function SiteMap() {
-  const { variable, option } = useSelection();
+  const { variable, option, season } = useSelection();
   const selectedData = LAYER_FOR_VARIABLE[variable] ?? null;
   const depth = selectedData ? option : null;
   const [areas, setAreas] = useState([]);
@@ -41,9 +42,10 @@ function SiteMap() {
     const activeArea = areas.find(a => a.id === activeAreaId);
     if (!activeArea) return { min: 0, max: 1 };
     
+    // Over every season, so that a colour stands for the same potential whichever season shows.
     const redoxSensors = activeArea.sensors.filter(s => s.profile_type === 'redox');
     const allValues = redoxSensors
-      .map(s => getLatestAt(s.id, 'redox', depth))
+      .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, 'redox', depth, key)))
       .filter(v => v != null);
     
     if (allValues.length === 0) return { min: 0, max: 1 };
@@ -95,6 +97,7 @@ function SiteMap() {
         centroid={SITE.centroid}
         defaultColour={DEFAULT_COLOUR}
         depth={depth}
+        season={season}
         redoxMin={redoxRange.min}
         redoxMax={redoxRange.max}
       />

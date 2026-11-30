@@ -6,7 +6,7 @@ import { applySiteOpeningView, flyToClearOfPanels, panelReach } from './siteOpen
 const SWITZERLAND = [[45.398181, 5.140242], [48.230651, 11.47757]];
 
 // The panels as the app lays them out on a 1430x830 window: the map card at the top right,
-// the date bar 30px above the bottom edge, the map starting past the rail.
+// the season bar 30px above the bottom edge, the map starting past the rail.
 const LAYOUT = {
   map: { left: 101, top: 0, right: 1430, bottom: 830 },
   card: { left: 1280, top: 10, right: 1420, bottom: 337 },
@@ -21,7 +21,7 @@ function placed(el, box) {
   return el;
 }
 
-// The map's container with its card, inside the app's layout with the date bar beside the map.
+// The map's container with its card, inside the app's layout with the season bar beside the map.
 function appWith({ card = true, bar = true, basemap = false } = {}) {
   const app = document.createElement('div');
   app.className = 'App';
@@ -76,7 +76,7 @@ describe('applySiteOpeningView', () => {
     expect(map.calls.fit[1]).toMatchObject({ animate: false, padding: [20, 20] });
   });
 
-  it('fits the site clear of the card on the right and the date bar at the bottom', () => {
+  it('fits the site clear of the card on the right and the season bar at the bottom', () => {
     const map = fakeMap();
     applySiteOpeningView(map, siteExtent, REACH);
     const [right, bottom] = map.calls.fit[1].paddingBottomRight;
@@ -99,7 +99,7 @@ describe('applySiteOpeningView', () => {
 });
 
 describe('panelReach', () => {
-  it('measures how far the card and the date bar reach into the map from its right and bottom edges', () => {
+  it('measures how far the card and the season bar reach into the map from its right and bottom edges', () => {
     expect(panelReach(fakeMap())).toEqual(REACH);
   });
 
@@ -113,7 +113,7 @@ describe('panelReach', () => {
     expect(panelReach(fakeMap({ container })).right).toBe(0);
   });
 
-  it('reaches up to the basemap switcher where it stands above the date bar', () => {
+  it('reaches up to the basemap switcher where it stands above the season bar', () => {
     const reach = panelReach(fakeMap({ container: appWith({ basemap: true }) }));
     expect(reach.bottom).toBe(LAYOUT.map.bottom - LAYOUT.basemap.top);
   });

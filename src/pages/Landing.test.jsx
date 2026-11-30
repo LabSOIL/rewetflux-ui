@@ -39,6 +39,11 @@ describe('Landing', () => {
     expect(about()).toBe(cards[1]);
   });
 
+  it('shows the logos of EPFL, the two labs and E4S at its foot', () => {
+    const logos = [...container.querySelectorAll('.landing-logos img')].map(img => img.getAttribute('src'));
+    expect(logos).toEqual(['./epfl.png', './soil.png', './change.svg', './e4s.svg']);
+  });
+
   it('opens the project overlay from its card and closes it on Escape', () => {
     expect(dialog()).toBeNull();
     act(() => about().click());

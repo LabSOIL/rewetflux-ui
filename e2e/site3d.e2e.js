@@ -11,9 +11,9 @@ const open3D = async page => {
 
 const crossSectionButton = page => page.locator(PANELS.rail).getByRole('button', { name: /Cross-section/ });
 
+// The 3D view opens with the cross-section on.
 const openCut = async page => {
     await open3D(page);
-    await crossSectionButton(page).click();
     await page.locator(SITE_3D.profile).waitFor();
 };
 
@@ -59,14 +59,9 @@ const dragBy = async (page, locator, [dx, dy]) => {
     await page.mouse.up();
 };
 
-test('the cross-section is off as the 3D view opens and the rail turns it on, with nothing for it in the card', async ({ browser }) => {
+test('the cross-section is on as the 3D view opens and the rail turns it off, with nothing for it in the card', async ({ browser }) => {
     const page = await openSite(browser, WINDOW_SIZES[0]);
     await open3D(page);
-    await expect(crossSectionButton(page)).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator(SITE_3D.profile)).toHaveCount(0);
-    await expect(page.locator(SITE_3D.cutMove).first()).toBeHidden();
-
-    await crossSectionButton(page).click();
     await expect(crossSectionButton(page)).toHaveAttribute('aria-pressed', 'true');
     await page.locator(SITE_3D.profile).waitFor();
     await expect(page.locator(SITE_3D.cutMove).first()).toBeVisible();
@@ -76,6 +71,11 @@ test('the cross-section is off as the 3D view opens and the rail turns it on, wi
         await expect(card.getByText(text, { exact: true })).toHaveCount(0);
     }
     await expect(card.getByRole('slider', { name: /Cut/ })).toHaveCount(0);
+
+    await crossSectionButton(page).click();
+    await expect(crossSectionButton(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator(SITE_3D.profile)).toHaveCount(0);
+    await expect(page.locator(SITE_3D.cutMove).first()).toBeHidden();
     await page.close();
 });
 

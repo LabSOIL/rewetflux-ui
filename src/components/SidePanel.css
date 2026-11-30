@@ -10,7 +10,7 @@
     border-right: 1px solid var(--panel-border);
     justify-content: space-between;
     z-index: 1100;
-    /* Above the Leaflet control panes (z-index 1000), so the rail and its popups draw over the scale bar and the date bar */
+    /* Above the Leaflet control panes (z-index 1000), so the rail and its popups draw over the scale bar and the season bar */
     overflow: visible;
 }
 
@@ -175,13 +175,13 @@
     width: 11px;
 }
 
-/* Above the date bar: the bar's top is 101px up from the bottom of the window */
+/* Above the season bar: the bar's top is 101px up from the bottom of the window */
 .popup.popup-bottom {
     top: auto;
     bottom: 115px;
 }
 
-/* Above the scale bar, when the date bar is not showing */
+/* Above the scale bar, when the season bar is not showing */
 .popup.popup-bottom-no-timeline {
     top: auto;
     bottom: 45px;

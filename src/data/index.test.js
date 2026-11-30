@@ -111,7 +111,7 @@ describe('data source', () => {
   });
 });
 
-describe('latest value per position', () => {
+describe('latest and seasonal values per position', () => {
   const pointGeom = { 4326: { srid: 4326, x: 8.01, y: 46.01, z: 1 } };
   const profile = (depth, times, soilTemperature, vwc) => ({
     sensor: { id: `tms-${depth}`, name: `TMS ${depth} cm` },
@@ -190,31 +190,32 @@ describe('latest value per position', () => {
     expect(source.getLatest('tms-gap', 'moisture')).toBe(0.3);
   });
 
-  it('getLatestAt gives the latest value at the requested depth', () => {
-    expect(source.getLatestAt('redox-two', 'redox', 5)).toBe(220);
-    expect(source.getLatestAt('redox-two', 'redox', 35)).toBe(330);
-    expect(source.getLatestAt('tms-two-depths', 'temperature', 60)).toBe(6);
-    expect(source.getLatestAt('tms-two-depths', 'moisture', 15)).toBe(0.25);
+  it('getSeasonalAt gives the mean of the readings taken in the season, at the requested depth', () => {
+    expect(source.getSeasonalAt('redox-two', 'redox', 5, 'autumn')).toBe(160);
+    expect(source.getSeasonalAt('redox-two', 'redox', 35, 'autumn')).toBe(220);
+    expect(source.getSeasonalAt('tms-two-depths', 'temperature', 60, 'summer')).toBe(5.5);
+    expect(source.getSeasonalAt('tms-two-depths', 'moisture', 15, 'summer')).toBeCloseTo(0.225);
   });
 
-  it('getLatestAt gives null for a depth the position lacks and for an unknown position', () => {
-    expect(source.getLatestAt('tms-gap', 'temperature', 60)).toBeNull();
-    expect(source.getLatestAt('redox-two', 'redox', 99)).toBeNull();
-    expect(source.getLatestAt('unknown', 'redox', 5)).toBeNull();
+  it('getSeasonalAt leaves out missing values and gives null for a season, depth or position without readings', () => {
+    expect(source.getSeasonalAt('tms-gap', 'temperature', 15, 'summer')).toBe(9);
+    expect(source.getSeasonalAt('redox-two', 'redox', 5, 'summer')).toBeNull();
+    expect(source.getSeasonalAt('tms-two-depths', 'temperature', 60, 'winter')).toBeNull();
+    expect(source.getSeasonalAt('tms-gap', 'temperature', 60, 'summer')).toBeNull();
+    expect(source.getSeasonalAt('redox-two', 'redox', 99, 'autumn')).toBeNull();
+    expect(source.getSeasonalAt('unknown', 'redox', 5, 'autumn')).toBeNull();
   });
 
-  it('getRedoxProfiles gives each position its latest reading in the day range, by depth', () => {
-    expect(source.getRedoxProfiles('2025-09-01', '2025-09-15')).toEqual([
+  it('getSeasonalRedoxProfiles gives each position with readings in the season its means by depth', () => {
+    expect(source.getSeasonalRedoxProfiles('autumn')).toEqual([
       {
         id: 'redox-two',
         name: 'Two readings, later one listed first',
         geom: pointGeom,
-        measured_on: '2025-09-10T08:00:00Z',
-        values: { 5: 100, 15: 0, 25: 0, 35: 110 },
+        values: { 5: 160, 15: 0, 25: 0, 35: 220 },
       },
     ]);
-    expect(source.getRedoxProfiles('2025-09-01', '2025-09-30')[0].values[5]).toBe(220);
-    expect(source.getRedoxProfiles('2025-10-01', '2025-10-30')).toEqual([]);
+    expect(source.getSeasonalRedoxProfiles('winter')).toEqual([]);
   });
 
   it('getLatest gives null for a position with no history and for an unknown position', () => {

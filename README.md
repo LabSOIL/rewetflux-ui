@@ -13,8 +13,9 @@ follow other 3D maps: scroll zooms, drag moves, right-drag or Shift-drag turns a
 with the arrows tilts and turns. The controls at the bottom right zoom; above them, Reset view
 turns the view north up with the site in frame. The 2D map is always north up, and there the
 same button recentres it on the site. Zooming in tilts the view and drops the deeper layers, until
-you tilt by hand. Picking a depth peels the layers above it away. The rail's
-Cross-section button, under 3D layers, cuts the landscape and the layers along a line: its two
+you tilt by hand. Picking a depth peels the layers above it away. The 3D view opens with a
+cross-section that cuts the landscape and the layers along a line, which the rail's Cross-section
+button, under 3D layers, turns off and on: its two
 move handles slide the cut nearer or further, and the turn handles at its ends turn it (Shift
 snaps to 15°), and the Spacing slider under it sets how far apart the layers hang. The basemap
 switcher at the bottom left swaps between the topographic map and the aerial imagery, in 2D and
@@ -73,8 +74,8 @@ rail popup open, visible text meets WCAG AA against its composed background, no 
 opens under a panel at 1430x830, 1024x700 and 800x600, the Variable popup opens on hover and
 stays open across the gap to it and a brief stray of the pointer, the depth gauge sits inside the rail,
 each partner logo has a box, and the 3D view covers the map, keeps its panels apart with the
-cross-section on, opens and closes with the redox layers toggle, turns its cross-section on from
-the rail and moves and turns it by its handles, and the site opens on the aerial 2D map. Map tiles are answered with a flat `#e8e8e8` tile, so the tests need
+cross-section on, opens and closes with the redox layers toggle, opens with its cross-section on and
+turns it off from the rail, moves and turns it by its handles, and the site opens on the aerial 2D map. Map tiles are answered with a flat `#e8e8e8` tile, so the tests need
 no network. The selectors are named once, in `e2e/selectors.js`.
 
 Install the browser once, then build and run:

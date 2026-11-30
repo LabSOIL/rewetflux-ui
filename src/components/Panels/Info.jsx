@@ -13,7 +13,7 @@ export default function InfoPanel({ onClose, hasTimeline = false }) {
     <div className={`popup info-popup ${anchor}`} aria-label="About RewetFlux">
       <PanelTitleWithTooltip title="RewetFlux" onClose={onClose} />
       <div className="about-body">
-        <p>{COPY.overlay.lead}</p>
+        <p>{COPY.aboutCard.summary}</p>
         <h3 className="info-heading">Monitoring data</h3>
         {COPY.overlay.measures.map(m => (
           <p key={m.name}>
@@ -42,15 +42,6 @@ export default function InfoPanel({ onClose, hasTimeline = false }) {
           <ListItem disableGutters sx={{ py: 0.3 }}>
             <Link href="https://e4s.center/" target="_blank" rel="noopener noreferrer">
               E4S — Enterprise for Society Center
-            </Link>
-          </ListItem>
-          <ListItem disableGutters sx={{ py: 0.3 }}>
-            <Link
-              href="https://www.pronatura-lu.ch/de/balmoos-regeneration-hochmoor"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Pro Natura
             </Link>
           </ListItem>
           <br />

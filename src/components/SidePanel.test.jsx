@@ -130,18 +130,18 @@ describe('SidePanel cross-section', () => {
     expect(toggle()).toBeUndefined();
   });
 
-  it('opens under the 3D layers button in 3D, off until pressed', async () => {
+  it('opens under the 3D layers button in 3D, on until pressed', async () => {
     await render(true);
     const layers = [...container.querySelectorAll('button')].find(b => b.textContent.includes('3D layers'));
     expect(layers.nextElementSibling).toBe(toggle());
-    expect(toggle().getAttribute('aria-pressed')).toBe('false');
-    expect(toggle().textContent).toContain('Off');
-    expect(shown()).toBe('false');
-
-    await act(async () => toggle().dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     expect(toggle().textContent).toContain('On');
     expect(shown()).toBe('true');
+
+    await act(async () => toggle().dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(toggle().textContent).toContain('Off');
+    expect(shown()).toBe('false');
   });
 
   it('offers the layer spacing as a vertical slider under the cross-section in 3D, and only there', async () => {

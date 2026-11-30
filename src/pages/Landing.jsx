@@ -5,7 +5,7 @@ import PauseIcon from '@mui/icons-material/Pause';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SitePreview from './SitePreview';
 import ProjectOverlay from './ProjectOverlay';
-import { FUNDERS } from './partners';
+import { LOGOS } from './partners';
 import { COPY } from '../copy';
 import { animates, expandToWindow, prefersReducedMotion } from './expand';
 import './Landing.css';
@@ -111,9 +111,6 @@ export default function Landing() {
                 <SitePreview />
               </div>
               <h2 className="landing-card-title">{COPY.mapCard.title}</h2>
-              <div className="landing-card-detail">
-                <p>{COPY.mapCard.detail}</p>
-              </div>
             </Link>
 
             <button
@@ -126,9 +123,6 @@ export default function Landing() {
                 <p className="landing-card-about-text">{COPY.aboutCard.summary}</p>
               </div>
               <h2 className="landing-card-title">{COPY.aboutCard.title}</h2>
-              <div className="landing-card-detail">
-                <p>{COPY.aboutCard.detail}</p>
-              </div>
             </button>
           </div>
         </main>
@@ -153,9 +147,9 @@ export default function Landing() {
             </p>
           </div>
           <div className="landing-logos">
-            {FUNDERS.map(f => (
+            {LOGOS.map(f => (
               <a key={f.alt} href={f.href} target="_blank" rel="noopener noreferrer">
-                <img src={f.src} alt={f.alt} />
+                <img src={f.src} alt={f.alt} style={f.scale ? { '--logo-scale': f.scale } : undefined} />
               </a>
             ))}
           </div>
