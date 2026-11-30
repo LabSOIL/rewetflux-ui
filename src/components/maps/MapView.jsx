@@ -7,6 +7,7 @@ import TowerMarker from './TowerMarker';
 import ViewControls from './ViewControls';
 import { MAX_ZOOM } from './basemap';
 import { applySiteOpeningView, panelReach } from './siteOpeningView';
+import { REOPEN_MARGIN, mercator, withinGround } from '../site3d/geo';
 import { mapViewOf, useView, zoomFor } from '../../contexts/ViewContext';
 import './MapView.css';
 
@@ -19,13 +20,17 @@ const PREPARE_AFTER_MS = 1500;
 function Prepare3D() {
   const view = useView();
   const baseId = view?.baseId;
+  const ground = view?.ground;
   useEffect(() => {
     if (!baseId || typeof window.WebGLRenderingContext === 'undefined') return undefined;
     const timer = setTimeout(() => {
-      import('../site3d/Site3D').then(site => site.prepare(baseId));
+      import('../site3d/Site3D').then(site => {
+        site.prepare(baseId);
+        if (ground) ground.current = site.groundBounds();
+      });
     }, PREPARE_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [baseId]);
+  }, [baseId, ground]);
   return null;
 }
 
@@ -39,16 +44,51 @@ function RegisterMap() {
   return null;
 }
 
-// As the 3D scene hands back, the map takes over where it looked: the same centre, at the whole
-// zoom that shows at least as much ground.
+// Whether the map's bounds lie within the scene's ground by the reopening margin, both in Web Mercator.
+const boundsWithinGround = (map, ground) => {
+  const bounds = map.getBounds();
+  const [west, south] = mercator(bounds.getWest(), bounds.getSouth());
+  const [east, north] = mercator(bounds.getEast(), bounds.getNorth());
+  return withinGround([west, south, east, north], ground, REOPEN_MARGIN);
+};
+
+// As the 3D scene hands back, the map takes over where it looked: the same centre, at the same
+// scale, with a fractional zoom so the wheel carries on from there.
 function ReturnView() {
   const map = useMap();
   const returnTo = useView()?.returnTo;
   useEffect(() => {
     if (!returnTo) return;
     const { lon, lat, metresPerPixel } = returnTo;
-    map.setView([lat, lon], Math.floor(zoomFor(metresPerPixel, lat)), { animate: false });
+    const { zoomSnap } = map.options;
+    map.options.zoomSnap = 0;
+    map.setView([lat, lon], zoomFor(metresPerPixel, lat), { animate: false });
+    map.options.zoomSnap = zoomSnap;
   }, [map, returnTo]);
+  return null;
+}
+
+// After the scene handed over past its ground, zooming the map in until its view lies well within
+// that ground opens the scene again. The reopening margin is wider than the leaving one, so a view
+// at the point of handing over does not hand straight back.
+function ReopenScene() {
+  const map = useMap();
+  const view = useView();
+  const { open3D, leftPast, ground, mode } = view ?? {};
+  useEffect(() => {
+    if (!open3D || mode !== '2d') return undefined;
+    let zoom = map.getZoom();
+    const onZoomEnd = () => {
+      const previous = zoom;
+      zoom = map.getZoom();
+      if (zoom <= previous || !leftPast.current || !ground.current) return;
+      if (boundsWithinGround(map, ground.current)) open3D(mapViewOf(map));
+    };
+    map.on('zoomend', onZoomEnd);
+    return () => {
+      map.off('zoomend', onZoomEnd);
+    };
+  }, [map, open3D, leftPast, ground, mode]);
   return null;
 }
 
@@ -98,6 +138,7 @@ export default function MapView({
         <SiteOpeningView extent={extent} />
         <Prepare3D />
         <ReturnView />
+        <ReopenScene />
         <RegisterMap />
         <BaseLayers baseId={baseId} />
         <Pane name="rasterPane" style={{ zIndex: 450 }} />

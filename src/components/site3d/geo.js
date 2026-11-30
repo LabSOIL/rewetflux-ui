@@ -177,3 +177,34 @@ export function labelCorner({ ring, ends = [], kept = () => true, screenX }) {
   }
   return best;
 }
+
+/**
+ * The flat ground a camera sees, as a [west, south, east, north] box: centred on `[e, n]`, as high
+ * as a camera at `distance` with vertical field of view `fov` (degrees) spans, and `aspect` times wider.
+ */
+export function viewFootprint([e, n], distance, fov, aspect) {
+  const halfNorth = distance * Math.tan((fov / 2) * RAD);
+  const halfEast = halfNorth * aspect;
+  return [e - halfEast, n - halfNorth, e + halfEast, n + halfNorth];
+}
+
+/**
+ * Whether a [west, south, east, north] view box lies within a ground box, every side at least
+ * `margin` inside it; `margin` is a share of the ground's smaller half extent, so it does not
+ * depend on the units of the boxes. A zero margin is the ground's edge; a larger one asks for more
+ * ground around the view, which makes a wider gap between handing over and taking back.
+ */
+export function withinGround(view, ground, margin) {
+  const inset = margin * Math.min(ground[2] - ground[0], ground[3] - ground[1]) / 2;
+  return (
+    view[0] >= ground[0] + inset &&
+    view[1] >= ground[1] + inset &&
+    view[2] <= ground[2] - inset &&
+    view[3] <= ground[3] - inset
+  );
+}
+
+/** The view must lie within the ground by no margin to stay in the scene... */
+export const LEAVE_MARGIN = 0;
+/** ...and by this share of the ground's half extent for the map to reopen the scene. */
+export const REOPEN_MARGIN = 0.15;

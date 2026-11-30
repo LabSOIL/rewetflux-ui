@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { DEPTHS } from './fields';
 import { frameDecision } from './frames';
-import { bearing, densifyRing, innerPoint, insideRing, labelCorner, offsetThrough, ringCentre, ringSpan, viewCutAngle } from './geo';
+import { bearing, densifyRing, innerPoint, insideRing, labelCorner, offsetThrough, ringCentre, ringSpan, viewCutAngle, viewFootprint, withinGround, LEAVE_MARGIN } from './geo';
 import { TOWER_HEIGHT, symbolScale } from './tower';
 import { theme } from '../../theme';
 
@@ -195,11 +195,13 @@ function makeLabel(text, onClick) {
  * for a frame with `invalidate()`, and the frames run while a source keeps moving.
  */
 export class SiteScene {
-  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, onHover, onPick, onCompass, onCutSamples, onCut }) {
+  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
     this.container = container;
     this.terrain = terrain;
     this.ring = ring;
     this.onHover = onHover;
+    this.onPastGround = onPastGround;
+    this.pastGround = false;
     this.onPick = onPick;
     this.onCompass = onCompass;
     this.onCutSamples = onCutSamples;
@@ -286,6 +288,10 @@ export class SiteScene {
 
     this.buildGround(grid, coverage);
     this.buildSurroundings(surroundings);
+    // The surroundings' ground in local metres, as [west, south, east, north].
+    const [ae, an] = this.terrain.frame.toLocal(...surroundings.terrain.frame.toLonLat(0, 0));
+    const { halfWidth: aw, halfHeight: ah } = surroundings.terrain.frame;
+    this.groundBox = [ae - aw, an - ah, ae + aw, an + ah];
     this.buildSlices();
     this.buildPositions(positions);
     this.probes = new THREE.Group();
@@ -1098,6 +1104,7 @@ export class SiteScene {
   /** Lets the user steer once the view has opened; off while it hands back to the map. */
   setSteering(on) {
     this.steering = on;
+    if (on) this.pastGround = false;
     this.controls.enabled = on && !this.flight;
     this.invalidate();
   }
@@ -1199,6 +1206,7 @@ export class SiteScene {
     if (flight) this.stepFlight(now);
     else controls = this.controls.update();
     const tilt = this.followTilt();
+    this.checkGround();
     const peel = this.stepPeel();
     const cut = this.stepCut();
     this.pickHover(now);
@@ -1215,6 +1223,17 @@ export class SiteScene {
     });
     if (!again) this.rest();
     if (draw) this.draw();
+  }
+
+  // Hands the view over once, as the flat ground it sees crosses the surroundings' edge.
+  checkGround() {
+    if (!this.steering || this.flight || this.pastGround || !this.onPastGround) return;
+    const { target, radius } = this.currentView();
+    const aspect = (this.container.clientWidth || 1) / (this.container.clientHeight || 1);
+    const footprint = viewFootprint([target.x, -target.z], radius, FOV, aspect);
+    if (withinGround(footprint, this.groundBox, LEAVE_MARGIN)) return;
+    this.pastGround = true;
+    this.onPastGround();
   }
 
   draw() {

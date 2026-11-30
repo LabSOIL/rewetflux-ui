@@ -62,7 +62,16 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
     setFrom(view);
     setMode('3d');
   }, []);
-  const leave3D = useCallback(() => setMode(current => (current === '3d' ? 'leaving' : current)), []);
+  // Whether the scene left, or is leaving, past its ground: it hands over without flattening first, and
+  // the map reopens it when it zooms back in over the site.
+  const leftPast = useRef(false);
+  // The surroundings' Web Mercator bounds, once the scene's code has loaded; the map reads them to reopen it.
+  const ground = useRef(null);
+  const leave3D = useCallback(options => {
+    // The rail button passes its click event; only `quick: true` asks for the quick hand-over.
+    leftPast.current = options?.quick === true;
+    setMode(current => (current === '3d' ? 'leaving' : current));
+  }, []);
   // The map registers how to read its view, so the 3D layers can open from where it is.
   const mapView = useRef(null);
   const registerMap = useCallback(readView => {
@@ -114,6 +123,8 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       open3D,
       leave3D,
       toggle3D,
+      leftPast,
+      ground,
       toggleLayers,
       registerMap,
       readMap,

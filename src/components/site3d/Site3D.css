@@ -7,6 +7,12 @@
     transition: opacity 0.15s ease;
 }
 
+.site3d[data-phase='returning'],
+.site3d[data-phase='fading'] {
+    /* Wheel and touch input still arriving goes through to the map under the scene */
+    pointer-events: none;
+}
+
 .site3d.visible {
     opacity: 1;
 }

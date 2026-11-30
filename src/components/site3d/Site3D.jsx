@@ -126,6 +126,9 @@ const cachedCanvas = (layers, bounds, zoom) => {
 };
 const layersOf = baseId => BASEMAP_LAYERS.filter(l => l.id === baseId);
 
+/** The surroundings' Web Mercator bounds, [west, south, east, north], which the map reads to hand over to the scene. */
+export const groundBounds = () => cachedModel().surroundings.terrain.frame.mercatorBounds;
+
 /** Builds the site model, draws the basemaps the scene opens with and loads the tower, ahead of opening it. */
 export function prepare(baseId) {
   const model = cachedModel();
@@ -295,6 +298,9 @@ export default function Site3D() {
 
   // The view controls steer the scene's camera while it is open, and its compass shows its heading.
   const { registerCamera, compass } = view;
+  // Past the ground the scene hands over at once, flat or not; the latest handler is read when it fires.
+  const leavePast = useRef(() => {});
+  leavePast.current = () => view.leave3D({ quick: true });
   useEffect(() => {
     const onCompass = (azimuth, polar) => compass.set([azimuth, polar]);
     // The distance at which the scene shows the ground at the map's scale at the flat zoom.
@@ -305,6 +311,7 @@ export default function Site3D() {
       ...model,
       spacing: DEFAULT_LAYER_SPACING,
       flat,
+      onPastGround: () => leavePast.current(),
       onHover: hover.set,
       onPick: selectOption,
       onCompass,
@@ -415,7 +422,8 @@ export default function Site3D() {
       view.setShown(false);
       setPhase('fading');
     };
-    if (phase === 'loading' || site.isFlat()) back();
+    // Past the ground, or flat already: no flight, the map takes the view as it is, flat and north up.
+    if (phase === 'loading' || view.leftPast.current || site.isFlat()) back();
     else site.flyTo(site.flatView(), back, FLATTEN_MS);
   }, [view, phase, hover]);
 
