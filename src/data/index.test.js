@@ -218,6 +218,13 @@ describe('latest and seasonal values per position', () => {
     expect(source.getSeasonalAt('chamber-runs', 'co2', 'covered', 'autumn')).toBeNull();
   });
 
+  it('getSeasonalDays gives the days, earliest first, of the readings a seasonal value is the mean of', () => {
+    expect(source.getSeasonalDays('chamber-runs', 'co2', 'uncovered', 'spring')).toEqual(['2025-05-20', '2026-05-27']);
+    expect(source.getSeasonalDays('chamber-runs', 'ch4', 'uncovered', 'summer')).toEqual([]);
+    expect(source.getSeasonalDays('tms-gap', 'temperature', 15, 'summer')).toEqual(['2025-07-15']);
+    expect(source.getSeasonalDays('unknown', 'redox', 5, 'autumn')).toEqual([]);
+  });
+
   it('getSeasonalAt leaves out missing values and gives null for a season, depth or position without readings', () => {
     expect(source.getSeasonalAt('tms-gap', 'temperature', 15, 'summer')).toBe(9);
     expect(source.getSeasonalAt('redox-two', 'redox', 5, 'summer')).toBeNull();

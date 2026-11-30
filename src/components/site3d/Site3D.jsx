@@ -213,12 +213,13 @@ function tooltipText(hover, reading) {
   return hover.name;
 }
 
-function HoverTip({ hover, reading }) {
+function HoverTip({ hover, reading, basis }) {
   const at = useSignal(hover);
   if (!at) return null;
   // A point or the tower takes the 2D map's own hover label, above it, so the two views match.
   if (at.anchor) {
     const value = at.kind === 'position' ? reading?.(at.name) : null;
+    const rests = at.kind === 'position' ? basis?.(at.name) : null;
     return (
       <div
         className="leaflet-tooltip leaflet-tooltip-top site3d-map-tooltip"
@@ -229,6 +230,12 @@ function HoverTip({ hover, reading }) {
             <strong>{at.name}</strong>
             <br />
             {value}
+            {rests && (
+              <>
+                <br />
+                {rests}
+              </>
+            )}
           </>
         ) : (
           at.name
@@ -295,9 +302,9 @@ export default function Site3D({ areaColour }) {
   // the 2D map draws it on, from the sensors its markers are drawn at. Redox's legend is the slices'.
   const redox = variable === 'redox';
   const layer = LAYER_FOR_VARIABLE[variable];
-  const { legend, colours, shown, reading } = useMemo(() => {
+  const { legend, colours, shown, reading, basis } = useMemo(() => {
     // A variable the map draws no markers for shows no dots either.
-    if (!layer) return { legend: null, colours: {}, shown: new Set(), reading: null };
+    if (!layer) return { legend: null, colours: {}, shown: new Set(), reading: null, basis: null };
     const sensors = model.sensors.filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[layer]);
     // With the layers off the scene stands in for the map and takes its legend; with them on, the slices'.
     const range = redoxRange(model.sensors, option);
@@ -508,7 +515,7 @@ export default function Site3D({ areaColour }) {
           {legend && <Legend {...legend} />}
         </div>
         {cutOn && redox && <CutProfile profile={profile} colour={rasters.colour} base={model.terrain.base} />}
-        <HoverTip hover={hover} reading={reading} />
+        <HoverTip hover={hover} reading={reading} basis={basis} />
         {!view.layers && <ScaleBar groundScale={groundScale} />}
         <div className="site3d-attribution">
           Terrain and basemap &copy;{' '}

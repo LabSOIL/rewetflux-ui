@@ -57,27 +57,42 @@ const fluxInSeason = (sensor, setting, season) =>
 // A position's redox readings taken in a season.
 const redoxInSeason = (sensor, season) => (sensor.redox_data ?? []).filter(r => seasonOf(r.measured_on) === season);
 
+// The readings behind a variable's value at a position over a season, each with a value, as
+// [{ day: '2030-07-14', value }]: at one depth in cm, or for a flux, the runs at one chamber setting.
+function seasonalReadings(sensor, variable, option, season) {
+  const withValue = rows => rows.filter(r => typeof r.value === 'number');
+  const dayOf = iso => iso.slice(0, 10);
+  if (FLUX_FIELDS[variable]) {
+    const field = FLUX_FIELDS[variable];
+    return withValue(fluxInSeason(sensor, option, season).map(r => ({ day: dayOf(r.measured_on), value: r[field] })));
+  }
+  if (variable === 'redox') {
+    const channel = REDOX_CHANNELS[option];
+    if (!channel) return [];
+    return withValue(redoxInSeason(sensor, season).map(r => ({ day: dayOf(r.measured_on), value: r[channel] })));
+  }
+  const profile = (sensor.tms_profiles ?? [])
+    .filter(hasProfile)
+    .find(p => p.start && p.parameters.some(q => q.depth_cm === option));
+  const parameter = profile?.parameters.find(p => p.name === LOGGER_PARAMETERS[variable]);
+  if (!parameter) return [];
+  const first = Date.parse(`${profile.start.slice(0, 10)}T00:00:00Z`);
+  const days = parameter.values.map((value, i) => ({ day: dayOf(new Date(first + i * DAY_MS).toISOString()), value }));
+  return withValue(days.filter(r => seasonOf(r.day) === season));
+}
+
 /**
  * The value of a variable ('co2', 'ch4', 'redox', 'temperature' or 'moisture') over a season, or
  * null: the mean of the readings taken in its three months, at one depth in cm, or for a flux, of
  * the runs at one chamber setting. Data that comes aggregated by season holds one reading per
  * season, which the mean returns as it is.
  */
-function seasonalAtDepth(sensor, variable, depth, season) {
-  if (FLUX_FIELDS[variable]) return mean(fluxInSeason(sensor, depth, season).map(r => r[FLUX_FIELDS[variable]]));
-  if (variable === 'redox') {
-    const channel = REDOX_CHANNELS[depth];
-    return channel ? mean(redoxInSeason(sensor, season).map(r => r[channel])) : null;
-  }
-  const profile = (sensor.tms_profiles ?? [])
-    .filter(hasProfile)
-    .find(p => p.start && p.parameters.some(q => q.depth_cm === depth));
-  const parameter = profile?.parameters.find(p => p.name === LOGGER_PARAMETERS[variable]);
-  if (!parameter) return null;
-  const first = Date.parse(`${profile.start.slice(0, 10)}T00:00:00Z`);
-  const day = i => new Date(first + i * DAY_MS).toISOString();
-  return mean(parameter.values.filter((_, i) => seasonOf(day(i)) === season));
-}
+const seasonalAtDepth = (sensor, variable, option, season) =>
+  mean(seasonalReadings(sensor, variable, option, season).map(r => r.value));
+
+// The days, earliest first, of the readings a seasonal value is the mean of.
+const seasonalDaysOf = (sensor, variable, option, season) =>
+  [...new Set(seasonalReadings(sensor, variable, option, season).map(r => r.day))].sort();
 
 const LATEST = {
   redox: latestRedox,
@@ -133,6 +148,12 @@ export function createDataSource(document) {
     return sensor ? seasonalAtDepth(sensor, variable, depth, season) : null;
   };
 
+  // The days, earliest first, a position's seasonal value is computed from; empty without one.
+  const seasonalDays = (id, variable, option, season) => {
+    const sensor = find(id);
+    return sensor ? seasonalDaysOf(sensor, variable, option, season) : [];
+  };
+
   // Each position's redox over a season, as mV by depth in cm; positions without a reading in it are left out.
   const seasonalRedoxProfiles = season =>
     sensors.flatMap(sensor => {
@@ -159,6 +180,7 @@ export function createDataSource(document) {
     getMoisture: tmsProfile,
     getLatest: latest,
     getSeasonalAt: seasonalAt,
+    getSeasonalDays: seasonalDays,
     getSeasonalRedoxProfiles: seasonalRedoxProfiles,
   };
 }
@@ -172,4 +194,5 @@ export const getTemperature = source.getTemperature;
 export const getMoisture = source.getMoisture;
 export const getLatest = source.getLatest;
 export const getSeasonalAt = source.getSeasonalAt;
+export const getSeasonalDays = source.getSeasonalDays;
 export const getSeasonalRedoxProfiles = source.getSeasonalRedoxProfiles;

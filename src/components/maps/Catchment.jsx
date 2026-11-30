@@ -12,11 +12,12 @@ import 'leaflet/dist/leaflet.css';
 import {
   PROFILE_TYPE_FOR_DATA,
   VARIABLE_FOR_LAYER,
+  basisText,
   positionColour,
   valueText as valueTextOf,
   variableLegend,
 } from '../../utils/colourMap';
-import { getSeasonalAt } from '../../data';
+import { getSeasonalAt, getSeasonalDays } from '../../data';
 import { SEASONS } from '../../utils/seasons';
 import { flyToClearOfPanels } from './siteOpeningView';
 import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerPathOptions } from './mapStyle';
@@ -132,6 +133,7 @@ export function CatchmentLayers({
                   const value = getSeasonalAt(sensor.id, VARIABLE_FOR_LAYER[dataOption], depth, season);
                   const clr = getColor(value);
                   const valueText = valueTextOf(dataOption, value, depth);
+                  const basis = basisText(dataOption, getSeasonalDays(sensor.id, VARIABLE_FOR_LAYER[dataOption], depth, season));
 
                   return (
                     <CircleMarker
@@ -145,6 +147,12 @@ export function CatchmentLayers({
                         <strong>{sensor.name}</strong>
                         <br />
                         {valueText}
+                        {basis && (
+                          <>
+                            <br />
+                            {basis}
+                          </>
+                        )}
                       </Tooltip>
                     </CircleMarker>
                   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import chroma from 'chroma-js';
-import { colormap, getColorScale, getPalette, positionColour, valueText, variableLegend } from './colourMap';
+import { colormap, getColorScale, getPalette, positionColour, valueText, variableLegend, basisText } from './colourMap';
 
 describe('colormap', () => {
   it('returns null for a value that is not finite', () => {
@@ -61,5 +61,27 @@ describe('valueText', () => {
     expect(valueText('Moisture', 0.3141, 5)).toBe('31.4 %');
     expect(valueText('Redox', 120.04, 15)).toBe('120.0 mV at 15 cm');
     expect(valueText('Redox', null, 15)).toBe('No data');
+  });
+});
+
+describe('basisText', () => {
+  it('names a single visit by its day', () => {
+    expect(basisText('Redox', ['2025-10-09'])).toBe('Measured on 9 Oct 2025');
+  });
+
+  it('lists every day of a mean with its year, so a season spanning two years shows both', () => {
+    expect(basisText('CO2', ['2025-05-20', '2025-05-28', '2026-05-27'])).toBe(
+      'Mean of visits on 20 May 2025, 28 May 2025 and 27 May 2026',
+    );
+  });
+
+  it('gives a logger season its count of daily values and their span', () => {
+    expect(basisText('Temperature', ['2025-07-15', '2025-07-16', '2025-08-31'])).toBe(
+      'Mean of 3 daily values, 15 Jul 2025 to 31 Aug 2025',
+    );
+  });
+
+  it('gives nothing without a reading', () => {
+    expect(basisText('CH4', [])).toBeNull();
   });
 });
