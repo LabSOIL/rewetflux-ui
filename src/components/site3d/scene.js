@@ -206,6 +206,7 @@ export class SiteScene {
     this.pickedAt = 0;
     this.chosenSpacing = spacing;
     this.spacing = 0;
+    this.layersShown = true;
     this.shade = 1;
     this.dragging = false;
     this.steering = false;
@@ -381,15 +382,35 @@ export class SiteScene {
 
   buildPositions(positions) {
     const geometry = new THREE.SphereGeometry(1.1, 12, 8);
-    const material = this.track(new THREE.MeshLambertMaterial({ color: theme.white }), 'basemap');
     this.dots = positions.map(({ name, x, y }) => {
-      const dot = new THREE.Mesh(geometry, material);
+      const dot = new THREE.Mesh(geometry, this.track(new THREE.MeshLambertMaterial({ color: theme.white }), 'basemap'));
       dot.position.set(x, this.terrain.heightAt(x, y) + 1.1, -y);
       dot.userData = { kind: 'position', name };
       this.scene.add(dot);
       return dot;
     });
     this.disposables.push(geometry);
+  }
+
+  /**
+   * Colours the position dots by name: a hex for a value, null for none (the no-data colour), and
+   * white for a name left out, as when the variable has no colours.
+   */
+  setPositionColours(colours) {
+    for (const dot of this.dots) {
+      const { name } = dot.userData;
+      const colour = name in colours ? (colours[name] ?? theme.noData) : theme.white;
+      dot.material.color.set(colour);
+    }
+    this.invalidate();
+  }
+
+  /** Shows or hides the depth slices, their labels and the probes, which draw redox only. */
+  setLayersShown(shown) {
+    this.layersShown = shown;
+    this.probes.visible = shown;
+    this.layout();
+    this.invalidate();
   }
 
   /** Stands the tower, a geometry in metres with its foot at the origin, at a point inside the polygon near its centre. */
@@ -582,10 +603,11 @@ export class SiteScene {
     const { spacing } = this;
     // Flat, the deeper slices would lie in the top one, so only the top one shows until the view tilts.
     const shown = spacing > 0.3;
-    const showing = depth => depth === DEPTHS[0] || shown;
+    const showing = depth => this.layersShown && (depth === DEPTHS[0] || shown);
     for (const slice of this.slices) {
       slice.group.position.y = SURFACE_LIFT - drop(spacing, slice.depth);
       slice.group.visible = showing(slice.depth);
+      slice.label.visible = slice.group.visible;
     }
     const bottom = -drop(spacing, DEPTHS[DEPTHS.length - 1]) - SLICE_SLAB;
     for (const { rod, beads } of this.probeParts ?? []) {
@@ -1203,8 +1225,8 @@ export class SiteScene {
     const targets = [
       ...this.dots,
       ...(this.tower ? [this.tower] : []),
-      ...(this.probeParts ?? []).flatMap(p => p.beads),
-      ...this.probes.children.map(g => g.children[1]),
+      ...(this.layersShown ? (this.probeParts ?? []).flatMap(p => p.beads) : []),
+      ...(this.layersShown ? this.probes.children.map(g => g.children[1]) : []),
       this.surface,
       ...this.slices.filter(s => s.group.visible).map(s => s.mesh),
     ].filter(o => o.visible);

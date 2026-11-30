@@ -8,9 +8,8 @@ import {
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import MapCard from './MapCard';
-import chroma from 'chroma-js';
 import 'leaflet/dist/leaflet.css';
-import { colormap, getColorScale, getPalette } from '../../utils/colourMap';
+import { positionColour, valueText as valueTextOf, variableLegend } from '../../utils/colourMap';
 import { getSeasonalAt } from '../../data';
 import { SEASONS } from '../../utils/seasons';
 import { theme } from '../../theme';
@@ -80,61 +79,26 @@ export function CatchmentLayers({
     map._loaded ? doFly() : map.once('load', doFly);
   }, [areas, activeAreaId, recenterSignal, map, centroid, onRecenterHandled]);
 
-  const { minVal, maxVal } = useMemo(() => {
+  const legend = useMemo(() => {
+    let values = [];
     if (dataOption === 'Temperature' || dataOption === 'Moisture') {
-      const sensorVals = (activeAreaId
+      values = (activeAreaId
         ? areas.find(a => a.id === activeAreaId)?.sensors || []
         : areas.flatMap(a => a.sensors)
       )
         .filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[dataOption])
         // Over every season, so that a colour stands for the same value whichever season shows.
-        .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_DATA[dataOption], depth, key)))
-        .filter(v => typeof v === 'number');
-
-      if (sensorVals.length) {
-        return {
-          minVal: Math.floor(Math.min(...sensorVals)),
-          maxVal: Math.ceil(Math.max(...sensorVals)),
-        };
-      }
-      return { minVal: 0, maxVal: 1 };
+        .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_DATA[dataOption], depth, key)));
     }
-
-    if (dataOption === 'Redox') {
-      return { minVal: redoxMin, maxVal: redoxMax };
-    }
-
-    return { minVal: 0, maxVal: 1 };
+    return variableLegend(dataOption, { values, redoxMin, redoxMax });
   }, [areas, activeAreaId, dataOption, depth, redoxMin, redoxMax]);
 
-  const legendTitles = {
-    Temperature: 'Temperature [°C]',
-    Moisture: 'Moisture [VWC]',
-    Redox: 'Redox [mV]',
-  };
-
-  const colorScale = useMemo(() => {
-    if (dataOption === 'Redox') {
-      return getColorScale('redox', minVal, maxVal);
-    }
-    return chroma
-      .scale(getPalette(dataOption === 'Temperature' ? 'temperature' : 'moisture'))
-      .domain([minVal, maxVal]);
-  }, [dataOption, minVal, maxVal]);
-
-  const getColor = v => {
-    if (dataOption === 'Redox') {
-      return colormap(v, minVal, maxVal, 'redox') || defaultColour;
-    }
-    return colorScale(v).hex();
-  };
+  const getColor = v => (legend && positionColour(legend, v)) || defaultColour;
 
   return (
     <>
       <MapCard
-        legend={dataOption === 'Temperature' || dataOption === 'Moisture' || dataOption === 'Redox'
-          ? { title: legendTitles[dataOption] || dataOption, colorScale, minVal, maxVal }
-          : null}
+        legend={legend}
       />
 
       {areas.map(area => {
@@ -174,31 +138,9 @@ export function CatchmentLayers({
                   if (!c) return null;
                   const { x: lon, y: lat } = c;
 
-                  let clr;
-                  let valueText;
-
-                  if (dataOption === 'Redox') {
-                    const value = getSeasonalAt(sensor.id, 'redox', depth, season);
-                    clr = value != null ? getColor(value) : defaultColour;
-                    valueText = value != null
-                      ? `${value.toFixed(1)} mV at ${depth} cm`
-                      : 'No data';
-                  } else if (dataOption === 'Temperature') {
-                    const value = getSeasonalAt(sensor.id, 'temperature', depth, season);
-                    clr = value != null ? getColor(value) : defaultColour;
-                    valueText = value != null
-                      ? `${value.toFixed(1)} °C`
-                      : 'No data';
-                  } else if (dataOption === 'Moisture') {
-                    const value = getSeasonalAt(sensor.id, 'moisture', depth, season);
-                    clr = value != null ? getColor(value) : defaultColour;
-                    valueText = value != null
-                      ? `${(value * 100).toFixed(1)} %`
-                      : 'No data';
-                  } else {
-                    clr = defaultColour;
-                    valueText = 'No data';
-                  }
+                  const value = getSeasonalAt(sensor.id, VARIABLE_FOR_DATA[dataOption], depth, season);
+                  const clr = getColor(value);
+                  const valueText = valueTextOf(dataOption, value, depth);
 
                   return (
                     <CircleMarker

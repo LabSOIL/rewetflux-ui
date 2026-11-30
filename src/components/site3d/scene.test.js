@@ -31,6 +31,7 @@ vi.mock('three', async importOriginal => {
 });
 
 const { SiteScene } = await import('./scene');
+const { theme } = await import('../../theme');
 const { terrainModel } = await import('./terrain');
 
 const flatTerrain = bounds => terrainModel({ bounds, size: [3, 3], base: 0, heights: new Array(9).fill(0) });
@@ -139,5 +140,25 @@ describe('SiteScene frames', () => {
     scene.dispose();
     scene.invalidate();
     expect(renderer.loop).toBeNull();
+  });
+});
+
+describe('SiteScene variables', () => {
+  it('colours the position dots by name, the default for a null and white for a name left out', () => {
+    scene.setPositionColours({ a: '#ff0000' });
+    expect(scene.dots[0].material.color.getHexString()).toBe('ff0000');
+    scene.setPositionColours({ a: null });
+    expect(scene.dots[0].material.color.getHexString()).toBe(theme.noData.slice(1));
+    scene.setPositionColours({});
+    expect(scene.dots[0].material.color.getHexString()).toBe('ffffff');
+  });
+
+  it('hides the slices, their labels and the probes while the layers are off', () => {
+    scene.setLayersShown(false);
+    expect(scene.slices.every(s => !s.group.visible)).toBe(true);
+    expect(scene.probes.visible).toBe(false);
+    scene.setLayersShown(true);
+    expect(scene.slices[0].group.visible).toBe(true);
+    expect(scene.probes.visible).toBe(true);
   });
 });
