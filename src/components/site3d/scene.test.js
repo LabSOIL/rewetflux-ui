@@ -143,6 +143,51 @@ describe('SiteScene frames', () => {
   });
 });
 
+describe('SiteScene layers', () => {
+  const settle = () => tick(200);
+  const polar = () => scene.currentView().polar;
+  const FLAT_POLAR = 0.0001;
+
+  it('stays flat while zooming in from the flat distance with layers off', () => {
+    settle();
+    scene.setSteering(true);
+    scene.setLayers(false);
+    settle();
+    expect(polar()).toBeCloseTo(FLAT_POLAR, 5);
+    for (const radius of [scene.flat, scene.flat * 0.6, scene.flat * 0.2, 1]) {
+      scene.show({ ...scene.currentView(), radius, polar: FLAT_POLAR });
+      settle();
+      expect(polar()).toBeCloseTo(FLAT_POLAR, 5);
+    }
+  });
+
+  it('does not let a rotate drag or a tilt step raise the tilt with layers off', () => {
+    settle();
+    scene.setSteering(true);
+    scene.setLayers(false);
+    settle();
+    scene.nudge({ tilt: 0.5 });
+    expect(polar()).toBeCloseTo(FLAT_POLAR, 5);
+    scene.show({ ...scene.currentView(), polar: 0.9 });
+    settle();
+    expect(scene.controls.maxPolarAngle).toBeLessThan(0.01);
+    expect(polar()).toBeLessThan(0.01);
+  });
+
+  it('tilts with the zoom again once layers are on', () => {
+    settle();
+    scene.setSteering(true);
+    scene.setLayers(false);
+    settle();
+    scene.flat = 1e5;
+    scene.setLayers(true);
+    settle();
+    expect(polar()).toBeGreaterThan(0.1);
+    expect(scene.tiltFor(scene.flat * 0.2)).toBeGreaterThan(0.1);
+    expect(scene.controls.maxPolarAngle).toBeGreaterThan(0.5);
+  });
+});
+
 describe('SiteScene variables', () => {
   it('colours the position dots by name, the default for a null and white for a name left out', () => {
     scene.setPositionColours({ a: '#ff0000' });

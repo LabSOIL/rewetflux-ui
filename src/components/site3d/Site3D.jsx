@@ -216,12 +216,13 @@ export default function Site3D() {
   const model = useMemo(cachedModel, []);
   const holder = useRef(null);
   const scene = useRef(null);
-  const start = useRef(mapView(model, view.from));
+  // Opened from the map, the scene starts where the map was; opened by a link, where the map opened.
+  const start = useRef(mapView(model, view.from ?? view.readMap()));
   const [phase, setPhase] = useState('loading');
   // The cross-section's handles set its direction in degrees and its offset from the polygon's
   // centre as a share of its reach; the rail turns it on and off.
   const [cut, setCut] = useState({ angle: OPENING_CUT_ANGLE, offset: 0 });
-  const cutOn = view.crossSection && phase !== 'returning' && phase !== 'fading';
+  const cutOn = view.layers && view.crossSection && phase !== 'returning' && phase !== 'fading';
   // Hovering and the cut's profile change often: they are signals, so only their own parts re-render.
   const hover = useMemo(() => signal(null), []);
   const profile = useMemo(() => signal(null), []);
@@ -367,6 +368,13 @@ export default function Site3D() {
     scene.current.setCut(cutOn ? { cutAt, angle: cut.angle, offset: cut.offset } : null);
   }, [cutOn, cutAt, cut]);
 
+  const layersOn = useRef(view.layers);
+  useEffect(() => {
+    if (layersOn.current === view.layers) return;
+    layersOn.current = view.layers;
+    if (phase === 'open') scene.current.setLayers(view.layers);
+  }, [view.layers, phase]);
+
   useEffect(() => {
     scene.current.chooseSpacing(view.layerSpacing);
   }, [view.layerSpacing]);
@@ -381,12 +389,10 @@ export default function Site3D() {
           site.setSteering(true);
           setPhase('open');
         };
-        // From the map, it flies from above to the oblique view; opened by a link, it starts there.
+        // From the map, it flies from above to the oblique view; opened by a link, it stays straight
+        // down where the map opened, with the layers flat until the user tilts.
         if (view.from) site.flyTo(site.obliqueView(), opened);
-        else {
-          site.show(site.obliqueView());
-          opened();
-        }
+        else opened();
       }, SHOW_MS);
       return () => clearTimeout(timer);
     }

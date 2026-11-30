@@ -5,10 +5,12 @@ Related to the [Sensormap](https://github.com/LabSOIL/sensormap-ui) project, pro
 
 ## 3D view
 
-The site opens on the 2D map. Pressing 3D layers in the rail opens the 3D view: the
+The site opens in 3D where the browser draws WebGL2: straight down over the map's opening
+framing, with the layers flat until you tilt. `?view=2d` opens the 2D map instead. Pressing 3D
+layers in the rail opens the 3D view from the map, which flies up to its oblique view: the
 ground from swissALTI3D, draped with the chosen basemap, about 2.6 km of surroundings, and the
 redox layers at 5, 15, 25 and 35 cm, the 5 cm one on the ground and each deeper one a step below.
-Pressing it again returns to the map at the same place (`?view=3d` opens straight in 3D). The controls
+Pressing it again returns to the map at the same place. The controls
 follow other 3D maps: scroll zooms, drag moves, right-drag or Shift-drag turns and tilts, Shift
 with the arrows tilts and turns. The controls at the bottom right zoom; above them, Reset view
 turns the view north up with the site in frame. The 2D map is always north up, and there the

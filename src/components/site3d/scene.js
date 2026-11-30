@@ -44,6 +44,8 @@ export const OPENING_CUT_ANGLE = Math.round(viewCutAngle(OBLIQUE.azimuth));
 export const TILTED = 0.9;
 // A view tilted less than this counts as flat, so handing back to the map needs no flight.
 const FLAT = 0.035;
+// The polar angle of a view looking straight down, kept off zero so the camera has a heading.
+const FLAT_POLAR = 0.0001;
 // The slices sit this far above where they hang, so the top one lies on the ground without flickering into it.
 const SURFACE_LIFT = 0.3;
 // The camera's distance in metres, and the most tilt allowed: high close in, lower far out, so
@@ -213,6 +215,7 @@ export class SiteScene {
     this.compass = null;
     this.flat = flat;
     this.manual = false;
+    this.layers = true;
     this.autoPolar = null;
     this.flight = null;
     this.cut = null;
@@ -1106,7 +1109,7 @@ export class SiteScene {
     this.applyView({
       ...view,
       azimuth: view.azimuth + by,
-      polar: Math.min(maxTilt(view.radius), Math.max(0.0001, view.polar + tilt)),
+      polar: Math.min(this.tiltLimit(view.radius), Math.max(FLAT_POLAR, view.polar + tilt)),
       radius: Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, view.radius * zoom)),
     });
     this.controls.update();
@@ -1116,6 +1119,22 @@ export class SiteScene {
   /** The tilt that goes with a distance when tilting as you zoom: flat at the flat distance, full a span closer. */
   tiltFor(radius) {
     return TILTED * smooth(clamp01((this.flat - radius) / (this.flat * (1 - TILT_SPAN))));
+  }
+
+  /**
+   * Turns the 3D layers on or off. On, the view flies to the oblique view and tilts with the zoom
+   * and by hand; off, it flies to the flat view and nothing tilts it, whatever the zoom.
+   */
+  setLayers(on) {
+    this.layers = on;
+    this.manual = false;
+    this.controls.maxPolarAngle = on ? maxTilt(this.currentView().radius) : FLAT_POLAR;
+    this.flyTo(on ? { ...this.obliqueView(), azimuth: this.currentView().azimuth } : this.flatView(), null);
+  }
+
+  /** The tilt limit for a distance: the oblique limit with layers on, flat with them off. */
+  tiltLimit(distance) {
+    return this.layers ? maxTilt(distance) : FLAT_POLAR;
   }
 
   /** Flies back to the opening view of the site, turned north up; the tilt follows the zoom again. */
@@ -1130,7 +1149,7 @@ export class SiteScene {
   followTilt() {
     let moved = this.tiltWithZoom();
     const { radius, polar, azimuth } = this.currentView();
-    this.controls.maxPolarAngle = maxTilt(radius);
+    this.controls.maxPolarAngle = this.tiltLimit(radius);
     const k = smooth(clamp01(polar / TILTED));
     const spacing = this.chosenSpacing * k;
     if (Math.abs(spacing - this.spacing) > 0.01) {
@@ -1152,7 +1171,7 @@ export class SiteScene {
   // The tilt eases towards the one for the distance as the view zooms, until the user tilts by
   // hand; zooming back out past the flat distance lets it follow the zoom again. Whether it eased.
   tiltWithZoom() {
-    if (!this.steering || this.flight) return false;
+    if (!this.steering || this.flight || !this.layers) return false;
     const view = this.currentView();
     if (this.dragging) {
       if (this.autoPolar != null && Math.abs(view.polar - this.autoPolar) > 0.03) this.manual = true;

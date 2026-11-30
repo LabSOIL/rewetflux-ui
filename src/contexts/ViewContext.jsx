@@ -10,10 +10,10 @@ export const DEFAULT_LAYER_SPACING = 30;
 /** The map zoom whose ground scale the 3D view shows flat when tilting as you zoom; closer in, it tilts. */
 export const FLAT_ZOOM = 17;
 
-/** Whether the site opens in 3D: only when the link asks for it with `?view=3d` and the browser draws WebGL. */
+/** Whether the site opens in 3D: where the browser draws WebGL2, unless the link asks for the map with `?view=2d`. */
 export function opensIn3D() {
   if (typeof window === 'undefined' || typeof window.WebGLRenderingContext === 'undefined') return false;
-  if (new URLSearchParams(window.location.search).get('view') !== '3d') return false;
+  if (new URLSearchParams(window.location.search).get('view') === '2d') return false;
   try {
     return Boolean(document.createElement('canvas').getContext('webgl2'));
   } catch {
@@ -38,9 +38,11 @@ export const mapViewOf = map => {
 /**
  * Holds whether the site shows as the 2D map or the 3D scene, and the basemap both draw.
  * `mode` is '2d', '3d' while the scene is open, or 'leaving' while it goes back to the map;
- * `shown` is true while the scene covers the map; `from` is the map's view when 3D opened;
+ * `shown` is true once the scene covers the map, so the map stays visible while it loads; `from` is
+ * the map's view when 3D opened from the map, and null when the site opened in 3D;
  * `returnTo` is where the scene looked as it handed back, `{ lon, lat, metresPerPixel }`;
- * `crossSection` is whether the 3D view cuts through the ground and the slices, on each time
+ * `layers` is whether the 3D layers are on, which tilts the scene and shows the slices; off, the
+ * open scene looks straight down. `crossSection` is whether the 3D view cuts through the ground and the slices, on each time
  * the scene opens; `layerSpacing` is how far apart its slices hang, in metres per 10 cm of depth.
  * While the scene is open it registers its camera, `{ zoomIn, zoomOut, reset }`, in `camera`,
  * and sets its heading and tilt in radians, `[azimuth, polar]`, on the `compass` signal.
@@ -49,10 +51,11 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const [initially3D] = useState(start3D);
   const [mode, setMode] = useState(initially3D ? '3d' : '2d');
   const [from, setFrom] = useState(null);
-  const [shown, setShown] = useState(initially3D);
+  const [shown, setShown] = useState(false);
   const [baseId, setBaseId] = useState(DEFAULT_BASEMAP_ID);
   const [returnTo, setReturnTo] = useState(null);
   const [crossSection, setCrossSection] = useState(true);
+  const [layers, setLayers] = useState(initially3D);
   const [layerSpacing, setLayerSpacing] = useState(DEFAULT_LAYER_SPACING);
 
   const open3D = useCallback(view => {
@@ -69,15 +72,27 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const registerCamera = useCallback(actions => {
     camera.current = actions;
   }, []);
+  const readMap = useCallback(() => mapView.current?.() ?? null, []);
   const compass = useMemo(() => signal(null), []);
-  const toggle3D = useCallback(() => {
+  // The 3D layers button: it turns the layers on or off, and opens the scene when they come on
+  // over the 2D map. An open scene stays open when they go off, looking straight down.
+  const toggleLayers = useCallback(() => {
+    if (layers) {
+      setLayers(false);
+      return;
+    }
+    setLayers(true);
     if (mode === '2d') open3D(mapView.current?.() ?? null);
+  }, [layers, mode, open3D]);
+  const toggle3D = useCallback(() => {
+    if (mode === '2d') open3D(readMap());
     else leave3D();
-  }, [mode, open3D, leave3D]);
+  }, [mode, open3D, leave3D, readMap]);
   const closed = useCallback(() => {
     setShown(false);
     setMode('2d');
     setCrossSection(true);
+    setLayers(false);
   }, []);
 
   const value = useMemo(
@@ -88,16 +103,20 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       baseId,
       returnTo,
       crossSection,
+      layers,
       layerSpacing,
       setBaseId,
       setShown,
       setReturnTo,
       setCrossSection,
+      setLayers,
       setLayerSpacing,
       open3D,
       leave3D,
       toggle3D,
+      toggleLayers,
       registerMap,
+      readMap,
       camera,
       registerCamera,
       compass,
@@ -110,11 +129,14 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       baseId,
       returnTo,
       crossSection,
+      layers,
       layerSpacing,
       open3D,
       leave3D,
       toggle3D,
+      toggleLayers,
       registerMap,
+      readMap,
       registerCamera,
       compass,
       closed,

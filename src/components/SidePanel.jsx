@@ -25,7 +25,7 @@ export default function SidePanel() {
   const { variable, option, options, selectVariable, selectOption } = useSelection();
   const [activePanel, setActivePanel] = useState(null);
   const view = useView();
-  const layers3D = view != null && view.mode !== '2d';
+  const layers3D = view != null && view.layers;
 
   const variableLabel = VARIABLES.find(v => v.key === variable)?.label ?? '';
 
@@ -36,6 +36,11 @@ export default function SidePanel() {
     setActivePanel(activePanel === panel ? null : panel);
   };
   const close = () => setActivePanel(null);
+  // The 3D layers show redox, so choosing another variable turns them off.
+  const chooseVariable = key => {
+    if (key !== 'redox') view?.setLayers(false);
+    selectVariable(key);
+  };
 
   return (
     <div className="side-panel">
@@ -53,8 +58,8 @@ export default function SidePanel() {
             <span className="current-selection">{variableLabel}</span>
           </div>
         </button>
-        {view && (
-          <button onClick={view.toggle3D} className={layers3D ? 'active' : ''} aria-pressed={layers3D}>
+        {view && variable === 'redox' && (
+          <button onClick={view.toggleLayers} className={layers3D ? 'active' : ''} aria-pressed={layers3D}>
             <div className="button-content">
               <ViewInArOutlinedIcon />
               <span>3D layers</span>
@@ -112,7 +117,7 @@ export default function SidePanel() {
           title="Variable"
           choices={VARIABLES.map(v => ({ value: v.key, label: v.label }))}
           selected={variable}
-          onSelect={selectVariable}
+          onSelect={chooseVariable}
           onClose={variables.close}
           popupProps={variables.popupProps}
         />
