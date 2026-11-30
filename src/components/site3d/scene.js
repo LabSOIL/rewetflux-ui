@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { DEPTHS } from './fields';
+import { frameDecision } from './frames';
 import { bearing, densifyRing, innerPoint, insideRing, labelCorner, offsetThrough, ringCentre, ringSpan, viewCutAngle } from './geo';
 import { TOWER_HEIGHT, symbolScale } from './tower';
 import { theme } from '../../theme';
@@ -58,6 +59,8 @@ const WHEEL_SPEED = 3;
 // easing towards the tilt each frame.
 const TILT_SPAN = 0.5;
 const TILT_EASE = 0.35;
+// The easing stops once the tilt is within this many radians of the one for the distance.
+const TILT_REST = 0.0001;
 const KEY_TURN = (5 * Math.PI) / 180;
 // Unselected slices are drawn at this share of their colour.
 const DIMMED = 0.5;
@@ -186,7 +189,8 @@ function makeLabel(text, onClick) {
  * the four depth slices hanging under the polygon, the probes, and a cut face along a
  * cross-section line. The surroundings are drawn first and the site over them, so the slices
  * show through the hills. Owns its renderer, camera and controls; the React view drives it
- * through the set* methods.
+ * through the set* methods. It draws only while something changes: a change from outside asks
+ * for a frame with `invalidate()`, and the frames run while a source keeps moving.
  */
 export class SiteScene {
   constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, onHover, onPick, onCompass, onCutSamples, onCut }) {
@@ -213,6 +217,9 @@ export class SiteScene {
     this.cut = null;
     this.fields = [];
     this.pointer = null;
+    this.requested = false;
+    this.running = false;
+    this.disposed = false;
     // The materials the cross-section cuts: the basemap's always, the redox layers' only when asked.
     this.clippable = { basemap: [], layers: [] };
     this.disposables = [];
@@ -252,10 +259,13 @@ export class SiteScene {
     });
     this.controls.addEventListener('start', () => {
       this.dragging = true;
+      this.invalidate();
     });
     this.controls.addEventListener('end', () => {
       this.dragging = false;
+      this.invalidate();
     });
+    this.controls.addEventListener('change', () => this.invalidate());
 
     for (const target of [this.scene, this.context]) {
       target.add(new THREE.HemisphereLight(theme.white, theme.groundLight, 2.1));
@@ -281,7 +291,25 @@ export class SiteScene {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.bindPointer();
+    this.invalidate();
+  }
+
+  /** Asks for a frame: the loop runs until a frame finds nothing moving. */
+  invalidate() {
+    this.requested = true;
+    this.wake();
+  }
+
+  // Starts the loop when it is not running, with no draw asked for.
+  wake() {
+    if (this.running || this.disposed) return;
+    this.running = true;
     this.renderer.setAnimationLoop(() => this.frame());
+  }
+
+  rest() {
+    this.running = false;
+    this.renderer.setAnimationLoop(null);
   }
 
   track(material, group = 'layers') {
@@ -373,6 +401,7 @@ export class SiteScene {
     this.tower.position.set(e, this.terrain.heightAt(e, n), -n);
     this.tower.userData = { kind: 'tower', name: 'Tower' };
     this.scene.add(this.tower);
+    this.invalidate();
   }
 
   // The tower keeps its minimum height on screen however far the camera is.
@@ -400,6 +429,7 @@ export class SiteScene {
     }
     this.surface.material.color.set(theme.white);
     this.setShade(this.shade);
+    this.invalidate();
   }
 
   /**
@@ -428,6 +458,7 @@ export class SiteScene {
     this.around.material.map = this.canvasTexture(canvas);
     this.around.material.needsUpdate = true;
     this.setShade(this.shade);
+    this.invalidate();
   }
 
   /**
@@ -458,6 +489,7 @@ export class SiteScene {
     this.buildProbes(probes);
     if (this.cut) this.setCut(this.cut);
     this.applySelection();
+    this.invalidate();
   }
 
   buildProbes(probes) {
@@ -495,6 +527,7 @@ export class SiteScene {
   setSelectedDepth(depth) {
     this.depth = depth;
     this.applySelection();
+    this.invalidate();
   }
 
   // The ground and each slice, with its depth (the ground's is 0) and the materials that fade when it peels.
@@ -506,14 +539,16 @@ export class SiteScene {
   }
 
   // Each frame the layers above the picked depth, the ground among them, fade a step towards
-  // faint so it shows whole; the others come back to solid.
+  // faint so it shows whole; the others come back to solid. Whether any layer moved.
   stepPeel() {
+    let moved = false;
     for (const { depth, materials } of this.peelLayers()) {
       const target = this.depth != null && depth < this.depth ? PEELED : 1;
       for (const material of materials) {
         const now = material.userData.peel ?? 1;
         if (now === target) continue;
         const next = now < target ? Math.min(target, now + PEEL_STEP) : Math.max(target, now - PEEL_STEP);
+        moved = true;
         material.userData.peel = next;
         material.transparent = next < 1;
         material.depthWrite = next === 1;
@@ -523,6 +558,7 @@ export class SiteScene {
         material.needsUpdate = true;
       }
     }
+    return moved;
   }
 
   applySelection() {
@@ -539,6 +575,7 @@ export class SiteScene {
   setSpacing(spacing) {
     this.spacing = spacing;
     this.layout();
+    this.invalidate();
   }
 
   layout() {
@@ -568,11 +605,13 @@ export class SiteScene {
     for (const mesh of [this.blockAround, this.around]) {
       if (mesh.material.map) mesh.material.color.setScalar(shade);
     }
+    this.invalidate();
   }
 
   /** The slices' spacing at full tilt, in metres per 10 cm of depth. */
   chooseSpacing(spacing) {
     this.chosenSpacing = spacing;
+    this.invalidate();
   }
 
   /**
@@ -585,6 +624,7 @@ export class SiteScene {
     this.cut = cut;
     this.clearCut();
     this.cutActive = false;
+    this.invalidate();
     if (!cut) {
       this.onCutSamples?.(null);
       return;
@@ -702,6 +742,7 @@ export class SiteScene {
         this.dragging = false;
         if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
         this.container.classList.remove('site3d-cut-dragging');
+        this.invalidate();
       };
       const keys = event => {
         const step = { ArrowUp: 1, ArrowRight: 1, PageUp: 4, ArrowDown: -1, ArrowLeft: -1, PageDown: -4 }[event.key];
@@ -829,21 +870,22 @@ export class SiteScene {
     for (const slice of this.slices) slice.label.position.set(e, this.terrain.heightAt(e, n), -n);
   }
 
-  // The cut shows once the view tilts and goes as it flattens.
+  // The cut shows once the view tilts and goes as it flattens. Whether it showed or hid.
   stepCut() {
-    if (!this.cut) return;
+    if (!this.cut) return false;
     const { polar } = this.currentView();
     if (polar <= (this.cutActive ? CUT_OFF_TILT : CUT_ON_TILT)) {
       // Looking straight down there is no side to cut away: the cut waits for the view to tilt.
-      if (this.cutActive) {
-        this.clearCut();
-        this.cutActive = false;
-        this.onCutSamples?.(null);
-      }
-    } else if (!this.cutActive) {
-      this.cutActive = true;
-      this.buildCut();
+      if (!this.cutActive) return false;
+      this.clearCut();
+      this.cutActive = false;
+      this.onCutSamples?.(null);
+      return true;
     }
+    if (this.cutActive) return false;
+    this.cutActive = true;
+    this.buildCut();
+    return true;
   }
 
   // The landscape's cut face, outside the polygon: soil from the ground down to a floor below the
@@ -1006,14 +1048,17 @@ export class SiteScene {
   show(view) {
     this.applyView(view);
     this.controls.update();
+    this.invalidate();
   }
 
   /** Flies from the current view to another, then calls `done`; the controls wait meanwhile. */
   flyTo(view, done, ms = FLY_MS) {
     this.controls.enabled = false;
     this.flight = { from: this.currentView(), to: view, start: performance.now(), ms, done };
+    this.invalidate();
   }
 
+  // One step of the flight; the flight always moves the view.
   stepFlight(now) {
     const { from, to, start, ms, done } = this.flight;
     const t = Math.min(1, (now - start) / ms);
@@ -1029,6 +1074,7 @@ export class SiteScene {
   setSteering(on) {
     this.steering = on;
     this.controls.enabled = on && !this.flight;
+    this.invalidate();
   }
 
   /** Turns, tilts and zooms by steps: `turn` and `tilt` in radians, `zoom` a factor on the distance. */
@@ -1042,6 +1088,7 @@ export class SiteScene {
       radius: Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, view.radius * zoom)),
     });
     this.controls.update();
+    this.invalidate();
   }
 
   /** The tilt that goes with a distance when tilting as you zoom: flat at the flat distance, full a span closer. */
@@ -1057,61 +1104,97 @@ export class SiteScene {
   }
 
   // The slices drop and the surroundings dim as the view tilts; the compass follows the camera.
+  // Whether the tilt eased or the slices or the surroundings changed.
   followTilt() {
-    this.tiltWithZoom();
+    let moved = this.tiltWithZoom();
     const { radius, polar, azimuth } = this.currentView();
     this.controls.maxPolarAngle = maxTilt(radius);
     const k = smooth(clamp01(polar / TILTED));
     const spacing = this.chosenSpacing * k;
-    if (Math.abs(spacing - this.spacing) > 0.01) this.setSpacing(spacing);
+    if (Math.abs(spacing - this.spacing) > 0.01) {
+      this.setSpacing(spacing);
+      moved = true;
+    }
     const shade = lerp(1, BASEMAP_SHARE, k);
-    if (Math.abs(shade - this.shade) > 0.002) this.setShade(shade);
+    if (Math.abs(shade - this.shade) > 0.002) {
+      this.setShade(shade);
+      moved = true;
+    }
     if (!this.compass || Math.abs(this.compass[0] - azimuth) > 0.003 || Math.abs(this.compass[1] - polar) > 0.003) {
       this.compass = [azimuth, polar];
       this.onCompass?.(azimuth, polar);
     }
+    return moved;
   }
 
   // The tilt eases towards the one for the distance as the view zooms, until the user tilts by
-  // hand; zooming back out past the flat distance lets it follow the zoom again.
+  // hand; zooming back out past the flat distance lets it follow the zoom again. Whether it eased.
   tiltWithZoom() {
-    if (!this.steering || this.flight) return;
+    if (!this.steering || this.flight) return false;
     const view = this.currentView();
     if (this.dragging) {
       if (this.autoPolar != null && Math.abs(view.polar - this.autoPolar) > 0.03) this.manual = true;
-      return;
+      return false;
     }
     if (view.radius > this.flat) this.manual = false;
-    if (this.manual) return;
-    const polar = view.polar + (this.tiltFor(view.radius) - view.polar) * TILT_EASE;
+    if (this.manual) return false;
+    const gap = this.tiltFor(view.radius) - view.polar;
+    if (Math.abs(gap) < TILT_REST) return false;
+    const polar = view.polar + gap * TILT_EASE;
     this.applyView({ ...view, polar });
     this.autoPolar = polar;
+    return true;
   }
 
   // --- Frame, pointer and size ---
 
+  // One frame: each source steps and says whether it moved, and the decision on drawing and on
+  // another frame is `frameDecision`'s. Changes the steps make to the scene are drawn in this
+  // frame, so they do not ask for another.
   frame() {
     const now = performance.now();
-    if (this.flight) this.stepFlight(now);
-    else this.controls.update();
-    this.followTilt();
-    this.stepPeel();
-    this.stepCut();
+    const flight = Boolean(this.flight);
+    let controls = false;
+    if (flight) this.stepFlight(now);
+    else controls = this.controls.update();
+    const tilt = this.followTilt();
+    const peel = this.stepPeel();
+    const cut = this.stepCut();
+    this.pickHover(now);
+    const requested = this.requested;
+    this.requested = false;
+    const { draw, again } = frameDecision({
+      requested,
+      controls,
+      flight,
+      tilt,
+      peel,
+      cut,
+      hover: Boolean(this.pointer?.moved),
+    });
+    if (!again) this.rest();
+    if (draw) this.draw();
+  }
+
+  draw() {
     this.aimMoveHandles();
     this.placeDepthLabels();
     this.scaleTower();
     if (this.cut && this.plane.distanceToPoint(this.camera.position) > 0) this.plane.negate();
-    if (this.pointer?.moved && !this.flight && !this.dragging && now - this.pickedAt >= PICK_MS) {
-      this.pointer.moved = false;
-      this.pickedAt = now;
-      const hit = this.pick(this.pointer.ndc);
-      this.onHover?.(hit && { ...hit, clientX: this.pointer.x, clientY: this.pointer.y });
-    }
     this.renderer.clear();
     this.renderer.render(this.context, this.camera);
     this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
+  }
+
+  // Picks under the pointer once it has moved, at most every PICK_MS and not while the view moves by hand.
+  pickHover(now) {
+    if (!this.pointer?.moved || this.flight || this.dragging || now - this.pickedAt < PICK_MS) return;
+    this.pointer.moved = false;
+    this.pickedAt = now;
+    const hit = this.pick(this.pointer.ndc);
+    this.onHover?.(hit && { ...hit, clientX: this.pointer.x, clientY: this.pointer.y });
   }
 
   pick(ndc) {
@@ -1153,6 +1236,7 @@ export class SiteScene {
         ndc: new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1),
         moved: true,
       };
+      this.wake();
     };
     const leave = () => {
       this.pointer = null;
@@ -1208,9 +1292,12 @@ export class SiteScene {
     this.labels.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.invalidate();
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.unbindPointer();
