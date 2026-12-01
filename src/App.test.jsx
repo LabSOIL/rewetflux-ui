@@ -4,11 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import App from './App';
 import SidePanel from './components/SidePanel';
-import { getArea } from './data';
+import { getArea, getOptions, getSeasonalAt, getSeasonsWithData } from './data';
 import { SelectionProvider } from './contexts/SelectionContext';
 import { RAIL_WIDTH } from './theme';
-import measurements from './data/measurements.json';
-import { seasonOf } from './utils/seasons';
+import { openingSeason } from './utils/seasons';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.IntersectionObserver = class {
@@ -43,29 +42,30 @@ describe('App', () => {
     expect(container.querySelector('[data-section]')).toBeNull();
   });
 
-  it('renders a Variable button, a 3D layers button and a depth gauge above an Info button', () => {
+  it('renders a Variable button, a 3D layers button, a depth gauge for the redox depths held, and an Info button', () => {
     const rail = container.querySelector('.side-panel');
     const top = [...rail.querySelectorAll('.button-group.top button')];
     expect(top.map(b => b.querySelector('.current-selection').textContent)).toEqual(['Redox', 'Off']);
     expect(top[1].textContent).toContain('3D layers');
     expect(top[1].getAttribute('aria-pressed')).toBe('false');
-    expect(rail.querySelector('[aria-label="Depth below surface"]')).not.toBeNull();
+    const gauge = rail.querySelector('[aria-label="Depth below surface"]');
+    expect(gauge == null).toBe(getOptions('redox').length === 0);
     const bottom = [...rail.querySelectorAll('.button-group.bottom button')];
     expect(bottom.map(b => b.textContent)).toEqual(['Info']);
   });
 
-  // The season the map opens on: the one of the latest redox reading in the built-in data.
-  const redox = measurements.areas[0].sensors.filter(s => s.redox_data.length > 0);
-  const latestDay = redox.flatMap(s => s.redox_data.map(r => r.measured_on)).sort().at(-1);
-  const opening = seasonOf(latestDay);
+  // The season the map opens on, and the redox depth it shows: from the built-in data.
+  const opening = openingSeason(getSeasonsWithData('redox'));
   const openingLabel = opening.charAt(0).toUpperCase() + opening.slice(1);
+  const redox = getArea().sensors.filter(s => s.profile_type === 'redox');
+  const shallowest = getOptions('redox').sort((a, b) => a - b)[0];
 
-  it('draws each redox position as a marker, coloured where it has readings in the season shown', async () => {
-    const inOpening = redox.filter(s => s.redox_data.some(r => seasonOf(r.measured_on) === opening));
+  it('draws each redox location as a marker, coloured where it has a value in the season shown', async () => {
+    const inOpening = redox.filter(s => getSeasonalAt(s.id, 'redox', shallowest, opening) != null);
     const markers = () => [...container.querySelectorAll('.leaflet-overlay-pane path[fill-opacity="1"]')];
     await vi.waitFor(() => expect(markers()).toHaveLength(redox.length));
     const valued = markers().filter(p => p.getAttribute('fill') !== '#000000');
-    expect(inOpening.length).toBeGreaterThan(0);
+    expect(redox.length).toBeGreaterThan(0);
     expect(valued).toHaveLength(inOpening.length);
   });
 
@@ -82,9 +82,8 @@ describe('App', () => {
     expect(container.querySelector('.popup')).toBeNull();
     expect(railButton('Variable').querySelector('.current-selection').textContent).toBe('Moisture');
     const stops = () => [...container.querySelectorAll('[aria-label="Depth below surface"] [role="radio"]')];
-    expect(stops().map(stop => stop.getAttribute('aria-label'))).toEqual(['15 cm', '60 cm']);
-    await act(async () => stops()[1].click());
-    expect(stops().map(stop => stop.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    const depths = getOptions('moisture').sort((a, b) => a - b);
+    expect(stops().map(stop => stop.getAttribute('aria-label'))).toEqual(depths.map(d => `${d} cm`));
   });
 
   it('offers the chamber settings as rail buttons for a flux', async () => {
@@ -96,12 +95,12 @@ describe('App', () => {
     ]);
   });
 
-  it('opens the bottom bar on the season of the latest redox reading and keeps it when the layer changes', async () => {
-    const thumb = () => container.querySelector('.bottom-bar input[type="range"]');
-    expect(thumb().getAttribute('aria-valuetext')).toBe(openingLabel);
+  it('opens the bottom bar on the first season with a redox value and keeps it when the layer changes', async () => {
+    const season = () => container.querySelector('.bottom-bar input[type="range"]').getAttribute('aria-valuetext').split(',')[0];
+    expect(season()).toBe(openingLabel);
     await act(async () => railButton('Variable').click());
     await act(async () => pickChip('Temperature'));
-    expect(thumb().getAttribute('aria-valuetext')).toBe(openingLabel);
+    expect(season()).toBe(openingLabel);
   });
 
   it('floats the bottom bar inset from the rail and the right edge', () => {

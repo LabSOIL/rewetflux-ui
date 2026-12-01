@@ -53,8 +53,8 @@ const FLUX_LAYERS = new Set(['CO2', 'CH4']);
 export const PROFILE_TYPE_FOR_DATA = {
   CO2: 'chamber',
   CH4: 'chamber',
-  Temperature: 'chamber',
-  Moisture: 'chamber',
+  Temperature: 'tms',
+  Moisture: 'tms',
   Redox: 'redox',
 };
 
@@ -103,24 +103,4 @@ export function valueText(variable, value, option) {
   if (variable === 'Temperature') return `${value.toFixed(1)} °C`;
   if (variable === 'Moisture') return `${(value * 100).toFixed(1)} %`;
   return 'No data';
-}
-
-const LOGGER_LAYERS = new Set(['Temperature', 'Moisture']);
-const dayText = day =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const listText = items => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
-
-/**
- * What a position's seasonal value rests on, as its hover names it, from the days of its readings
- * ('2030-07-14', earliest first), or null without any: the day of a single visit, the days a mean
- * is taken over, or for a logger's daily values their count and span.
- */
-export function basisText(variable, days) {
-  if (!days?.length) return null;
-  if (LOGGER_LAYERS.has(variable)) {
-    const span = days.length === 1 ? dayText(days[0]) : `${dayText(days[0])} to ${dayText(days.at(-1))}`;
-    return `Mean of ${days.length} daily ${days.length === 1 ? 'value' : 'values'}, ${span}`;
-  }
-  if (days.length === 1) return `Measured on ${dayText(days[0])}`;
-  return `Mean of visits on ${listText(days.map(dayText))}`;
 }

@@ -6,6 +6,7 @@ const sensors = [
   { id: 1, name: 'Probe A', profile_type: 'redox' },
   { id: 2, name: 'Probe B', profile_type: 'redox' },
   { id: 3, name: 'Chamber C', profile_type: 'chamber' },
+  { id: 4, name: 'Logger D', profile_type: 'tms' },
 ];
 
 const redoxLegend = variableLegend('Redox', { redoxMin: 0, redoxMax: 400 });
@@ -30,12 +31,13 @@ describe('positionDots', () => {
     expect(reading('Chamber C')).toBeNull();
   });
 
-  it('colours temperature by the chambers, not the probes', () => {
+  it('colours temperature at the loggers, not the chambers or the probes', () => {
     const legend = variableLegend('Temperature', { values: [0, 20] });
     const readingOf = (id, variable) => (variable === 'temperature' ? 10 : 99);
     const { colours } = positionDots({ layer: 'Temperature', legend, sensors, depth: 15, season: 'summer', readingOf });
 
-    expect(colours['Chamber C']).toBe(legend.colorScale(10).hex());
+    expect(colours['Logger D']).toBe(legend.colorScale(10).hex());
+    expect(colours).not.toHaveProperty('Chamber C');
     expect(colours).not.toHaveProperty('Probe A');
   });
 });

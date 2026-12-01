@@ -1,7 +1,7 @@
 """Where the flyover is and what it covers, shared by fetch.py, points.py and render.py.
 
 Everything is placed in Web Mercator (EPSG:3857), the projection of the swisstopo web map tiles,
-around the centre of the site polygon in src/data/measurements.json.
+around the centre of the site outline in src/data/site.json.
 """
 
 import json
@@ -33,8 +33,8 @@ def lon_lat(x: float, y: float) -> tuple[float, float]:
 
 def site_centre() -> tuple[float, float]:
     """Find the centre of the site polygon's bounding box, (lon, lat)."""
-    area = json.loads((DATA / "measurements.json").read_text())["areas"][0]
-    points = [p for ring in area["geom"]["coordinates"] for p in ring]
+    outline = json.loads((DATA / "site.json").read_text())["outline"]
+    points = [p for ring in outline["coordinates"] for p in ring]
     lons, lats = zip(*points, strict=True)
     return (min(lons) + max(lons)) / 2, (min(lats) + max(lats)) / 2
 

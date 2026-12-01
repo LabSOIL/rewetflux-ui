@@ -17,9 +17,8 @@ const DEFAULT_COLOUR = theme.noData;
 const SITE = siteView(getArea().geom);
 
 export default function App() {
-  const sensors = useMemo(() => getArea()?.sensors ?? [], []);
   return (
-    <SelectionProvider sensors={sensors}>
+    <SelectionProvider>
       <ViewProvider>
         <SiteMap />
       </ViewProvider>

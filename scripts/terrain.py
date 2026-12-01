@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "src" / "data"
-MEASUREMENTS = DATA / "measurements.json"
+SITE = DATA / "site.json"
 STAC_ITEMS = "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items"
 EARTH_RADIUS = 6378137.0
 SITE_PAD = 0.2
@@ -132,7 +132,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache", type=Path, help="directory to keep the downloaded tiles in")
     args = parser.parse_args()
-    polygon = json.loads(MEASUREMENTS.read_text())["areas"][0]["geom"]
+    polygon = json.loads(SITE.read_text())["outline"]
     with tempfile.TemporaryDirectory() as scratch:
         cache = args.cache or Path(scratch)
         cache.mkdir(parents=True, exist_ok=True)

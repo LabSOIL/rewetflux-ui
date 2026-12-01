@@ -13,6 +13,12 @@ const Probe = () => {
   return <output data-testid="option">{String(option)}</output>;
 };
 
+// Data with redox values at four depths.
+const REDOX_DEPTHS = {
+  getOptions: variable => (variable === 'redox' ? [35, 5, 25, 15] : []),
+  getSeasonsWithData: () => [],
+};
+
 describe('SidePanel depth layers', () => {
   let container;
   let root;
@@ -20,7 +26,7 @@ describe('SidePanel depth layers', () => {
   const render = async initial => {
     await act(async () => {
       root.render(
-        <SelectionProvider sensors={[]} initial={initial}>
+        <SelectionProvider source={REDOX_DEPTHS} initial={initial}>
           <SidePanel />
           <Probe />
         </SelectionProvider>,
@@ -105,7 +111,7 @@ describe('SidePanel cross-section', () => {
     await act(async () => {
       root.render(
         <ViewProvider start3D={() => start3D}>
-          <SelectionProvider sensors={[]} initial={{ variable: 'redox', option: 5 }}>
+          <SelectionProvider source={REDOX_DEPTHS} initial={{ variable: 'redox', option: 5 }}>
             <SidePanel />
             <CrossSection />
           </SelectionProvider>
@@ -243,7 +249,7 @@ describe('SidePanel variable popup', () => {
     root = createRoot(container);
     await act(async () => {
       root.render(
-        <SelectionProvider sensors={[]} initial={{ variable: 'redox', option: 5 }}>
+        <SelectionProvider source={REDOX_DEPTHS} initial={{ variable: 'redox', option: 5 }}>
           <SidePanel />
           <VariableProbe />
         </SelectionProvider>,

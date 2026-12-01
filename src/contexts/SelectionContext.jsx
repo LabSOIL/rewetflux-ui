@@ -1,35 +1,40 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { optionsFor, selectVariable } from '../utils/selection';
 import { openingSeason } from '../utils/seasons';
-import { seasonsWithData } from '../data';
+import { getOptions, getSeasonsWithData } from '../data';
 
 const SelectionContext = createContext(null);
 
+const BUILT_IN = { getOptions, getSeasonsWithData };
+
 /**
  * Holds the selected variable, its option (depth in cm, or chamber setting) and the selected season
- * for the panel and the map. The season opens on the one of the variable's latest reading, and stays
+ * for the panel and the map. The season opens on the first with a value of the variable, and stays
  * as the variable changes, so every variable can be compared in the same season. `withData` is the
- * set of seasons in which the selected variable has a reading at its option.
+ * set of seasons in which the selected variable has a value at its option. `source` is the data the
+ * options and seasons are read from: the built-in data unless given.
  */
-export function SelectionProvider({ sensors, initial = { variable: 'redox', option: 5 }, children }) {
+export function SelectionProvider({ source = BUILT_IN, initial = { variable: 'redox' }, children }) {
   const [selection, setSelection] = useState(() => ({
-    ...initial,
-    season: initial.season ?? openingSeason(initial.variable, sensors),
+    variable: initial.variable,
+    option:
+      initial.option !== undefined ? initial.option : (optionsFor(initial.variable, source.getOptions).values[0] ?? null),
+    season: initial.season ?? openingSeason(initial.variable ? source.getSeasonsWithData(initial.variable) : []),
   }));
 
   const selectVariableKey = useCallback(
-    variable => setSelection(current => ({ ...current, ...selectVariable(current, variable, sensors) })),
-    [sensors],
+    variable => setSelection(current => ({ ...current, ...selectVariable(current, variable, source.getOptions) })),
+    [source],
   );
   const selectOption = useCallback(
     option => setSelection(current => ({ ...current, option })),
     [],
   );
   const selectSeason = useCallback(season => setSelection(current => ({ ...current, season })), []);
-  const options = useMemo(() => optionsFor(selection.variable, sensors), [selection.variable, sensors]);
+  const options = useMemo(() => optionsFor(selection.variable, source.getOptions), [selection.variable, source]);
   const withData = useMemo(
-    () => new Set(selection.variable ? seasonsWithData(sensors, selection.variable, selection.option) : []),
-    [sensors, selection.variable, selection.option],
+    () => new Set(selection.variable ? source.getSeasonsWithData(selection.variable, selection.option) : []),
+    [source, selection.variable, selection.option],
   );
 
   const value = useMemo(

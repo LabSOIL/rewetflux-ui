@@ -9,32 +9,24 @@ export const VARIABLES = [
   { key: 'moisture', label: 'Moisture', kind: 'depth' },
 ];
 
-export const REDOX_DEPTHS = [5, 15, 25, 35];
 export const FLUX_SETTINGS = ['uncovered', 'covered'];
 
-// Logger depths in cm present on any position, shallowest first.
-function loggerDepths(sensors) {
-  const depths = new Set();
-  for (const sensor of sensors) {
-    for (const profile of sensor.tms_profiles ?? []) {
-      for (const parameter of profile?.parameters ?? []) depths.add(parameter.depth_cm);
-    }
-  }
-  return [...depths].sort((a, b) => a - b);
-}
-
-/** The options a variable offers: { kind: 'depth' | 'setting', values }. */
-export function optionsFor(variable, sensors) {
+/**
+ * The options a variable offers: { kind: 'depth' | 'setting', values }. A flux offers both chamber
+ * settings; any other variable the depths in cm it has values at, shallowest first, from `optionsOf`
+ * (a variable's options in the data), so no depth is offered that the data does not hold.
+ */
+export function optionsFor(variable, optionsOf = () => []) {
   const kind = VARIABLES.find(v => v.key === variable)?.kind ?? 'depth';
   if (variable == null) return { kind, values: [] };
   if (kind === 'setting') return { kind, values: FLUX_SETTINGS };
-  if (variable === 'redox') return { kind, values: REDOX_DEPTHS };
-  return { kind, values: loggerDepths(sensors) };
+  const depths = optionsOf(variable).filter(Number.isFinite);
+  return { kind, values: [...new Set(depths)].sort((a, b) => a - b) };
 }
 
 /** Switches variable; the option stays when the new variable offers it, else it resets to the first. */
-export function selectVariable(selection, variable, sensors) {
-  const { values } = optionsFor(variable, sensors);
+export function selectVariable(selection, variable, optionsOf) {
+  const { values } = optionsFor(variable, optionsOf);
   const option = values.includes(selection.option) ? selection.option : (values[0] ?? null);
   return { variable, option };
 }

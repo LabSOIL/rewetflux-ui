@@ -1,0 +1,32 @@
+{
+  "name": "Balmoos",
+  "outline": {"coordinates": [[[8.059955123, 46.962543142], [8.059932956, 46.96253207], [8.059907913, 46.962524391], [8.059881087, 46.962520441], [8.059853648, 46.962520391], [8.059826792, 46.962524245], [8.05980169, 46.962531833], [8.059779438, 46.962542825], [8.059730438, 46.962572825], [8.059712746, 46.962586057], [8.05969924, 46.96260143], [8.059690459, 46.962618331], [8.059686751, 46.96263609], [8.059590751, 46.964196091], [8.059591786, 46.96421176], [8.059596781, 46.964227068], [8.059605585, 46.964241549], [8.059617929, 46.964254763], [8.059707929, 46.964334763], [8.059721094, 46.964344807], [8.059736306, 46.964353389], [8.059881306, 46.964423389], [8.059907185, 46.964433105], [8.059935579, 46.964438622], [8.061171582, 46.964578621], [8.061199678, 46.964579712], [8.06122747, 46.964576682], [8.061711471, 46.964486682], [8.061740076, 46.964478795], [8.062381076, 46.964238794], [8.062404126, 46.964227824], [8.062423246, 46.964213751], [8.062437563, 46.96419722], [8.062446423, 46.964178983], [8.062449421, 46.964159874], [8.062449421, 46.964149874], [8.062447256, 46.96413361], [8.06244083, 46.964117882], [8.062430356, 46.964103208], [8.062416179, 46.964090073], [8.062260179, 46.963970073], [8.062250127, 46.963963139], [8.059955123, 46.962543142]]], "type": "Polygon"},
+  "locations": [
+    {"name": "Position 1", "lon": 8.061162, "lat": 46.9645, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 2", "lon": 8.061263, "lat": 46.9644, "variables": ["co2", "ch4", "temperature", "moisture"]},
+    {"name": "Position 3", "lon": 8.0612, "lat": 46.9644, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 4", "lon": 8.061277, "lat": 46.96446, "variables": ["co2", "ch4"]},
+    {"name": "Position 5", "lon": 8.059722, "lat": 46.9642, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 6", "lon": 8.059812, "lat": 46.96428, "variables": ["co2", "ch4"]},
+    {"name": "Position 7", "lon": 8.059957, "lat": 46.96435, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 8", "lon": 8.060285, "lat": 46.96415, "variables": ["co2", "ch4"]},
+    {"name": "Position 9", "lon": 8.060472, "lat": 46.96426, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 10", "lon": 8.060277, "lat": 46.96433, "variables": ["co2", "ch4"]},
+    {"name": "Position 11", "lon": 8.06005, "lat": 46.9635, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 12", "lon": 8.061173, "lat": 46.96448, "variables": ["co2", "ch4", "temperature", "moisture"]},
+    {"name": "Position 13", "lon": 8.06035, "lat": 46.9636, "variables": ["co2", "ch4"]},
+    {"name": "Position 14", "lon": 8.06215, "lat": 46.964, "variables": ["co2", "ch4", "temperature", "moisture"]},
+    {"name": "Position 15", "lon": 8.06224, "lat": 46.9641, "variables": ["co2", "ch4"]},
+    {"name": "Position 16", "lon": 8.06231, "lat": 46.9641, "variables": ["co2", "ch4"]},
+    {"name": "Position 17", "lon": 8.061677, "lat": 46.9644, "variables": ["co2", "ch4"]},
+    {"name": "Position 18", "lon": 8.061653, "lat": 46.9643, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 19", "lon": 8.061753, "lat": 46.96428, "variables": ["co2", "ch4"]},
+    {"name": "Position 20", "lon": 8.061653, "lat": 46.96402, "variables": ["co2", "ch4"]},
+    {"name": "Position 21", "lon": 8.061675, "lat": 46.96409, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 22", "lon": 8.061713, "lat": 46.96406, "variables": ["co2", "ch4"]},
+    {"name": "Position 23", "lon": 8.059855, "lat": 46.96264, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]},
+    {"name": "Position 24", "lon": 8.059948, "lat": 46.96272, "variables": ["co2", "ch4", "temperature", "moisture"]},
+    {"name": "Position 25", "lon": 8.059948, "lat": 46.96284, "variables": ["co2", "ch4", "redox", "temperature", "moisture"]}
+  ],
+  "values": []
+}
