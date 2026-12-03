@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import L from 'leaflet';
 import { Marker, Tooltip, useMapEvents } from 'react-leaflet';
-import { getArea } from '../../data';
+import { getArea, getTower } from '../../data';
 import { getTowerIcon } from '../../data/tower';
 import { theme } from '../../theme';
 import { innerLonLat } from '../site3d/geo';
@@ -22,7 +22,8 @@ const iconAt = scale => {
 };
 
 const ring = getArea()?.geom?.coordinates?.[0];
-const spot = ring && innerLonLat(ring);
+// Where the data places the tower, else a point inside the site's polygon near its centre.
+const spot = getTower() ?? (ring && innerLonLat(ring));
 
 /** The site's tower on the map, where the 3D view stands it, shrinking as the map zooms out. */
 export default function TowerMarker() {

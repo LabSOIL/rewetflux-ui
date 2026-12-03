@@ -12,6 +12,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_OUTER_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
 import { getTowerIcon } from '../../data/tower';
+import { getTower } from '../../data';
 
 // Scene axes: x east, y metres above the terrain base, z south.
 const FOV = 30;
@@ -313,7 +314,8 @@ export class SiteScene {
     this.centre = ringCentre(ring);
     this.reach = Math.max(...ring.map(([e, n]) => Math.hypot(e - this.centre[0], n - this.centre[1])));
     this.edge = densifyRing(ring, EDGE_STEP);
-    this.towerAt = innerPoint(ring);
+    const tower = getTower();
+    this.towerAt = tower ? this.terrain.frame.toLocal(...tower) : innerPoint(ring);
 
     this.buildGround(grid, coverage);
     this.buildSurroundings(surroundings);
@@ -533,7 +535,7 @@ export class SiteScene {
     this.invalidate();
   }
 
-  /** Stands the tower, a geometry in metres with its foot at the origin, at a point inside the polygon near its centre. */
+  /** Stands the tower, a geometry in metres with its foot at the origin, where the data places it, else at a point inside the polygon near its centre. */
   setTower(geometry) {
     const material = this.track(new THREE.MeshLambertMaterial({ color: theme.tower }), 'basemap');
     material.clippingPlanes = this.surface.material.clippingPlanes;

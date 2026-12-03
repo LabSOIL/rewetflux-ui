@@ -9,6 +9,7 @@ const outline = { type: 'Polygon', coordinates: [[[8, 46], [8.1, 46], [8.1, 46.1
 const document = {
   name: 'Fen',
   outline,
+  tower: { lon: 8.05, lat: 46.05 },
   locations: [
     { name: 'Position 1', lon: 8.01, lat: 46.01, variables: ['co2', 'ch4', 'redox', 'temperature', 'moisture'] },
     { name: 'Position 2', lon: 8.02, lat: 46.02, variables: ['co2', 'ch4'] },
@@ -68,6 +69,11 @@ describe('data source', () => {
     expect(ids('tms')).toEqual(['Position 1']);
   });
 
+  it('gives the tower as [lon, lat], and null when the document places none', () => {
+    expect(source.getTower()).toEqual([8.05, 46.05]);
+    expect(createDataSource({ ...document, tower: undefined }).getTower()).toBeNull();
+  });
+
   it('lists every location with no value when the document holds none', () => {
     const empty = createDataSource({ ...document, values: [] });
     expect(empty.getArea().sensors.filter(s => s.profile_type === 'chamber')).toHaveLength(2);
@@ -82,8 +88,8 @@ describe('built-in data file', () => {
   const VARIABLES = ['co2', 'ch4', 'redox', 'temperature', 'moisture'];
   const SEASON_KEYS = ['winter', 'spring', 'summer', 'autumn'];
 
-  it('holds only the outline, the locations and the seasonal values', () => {
-    expect(Object.keys(site).sort()).toEqual(['locations', 'name', 'outline', 'values']);
+  it('holds only the outline, the tower, the locations and the seasonal values', () => {
+    expect(Object.keys(site).sort()).toEqual(['locations', 'name', 'outline', 'tower', 'values']);
     for (const location of site.locations) {
       expect(Object.keys(location).sort()).toEqual(['lat', 'lon', 'name', 'variables']);
       for (const variable of location.variables) expect(VARIABLES).toContain(variable);
