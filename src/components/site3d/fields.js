@@ -1,7 +1,8 @@
+import { REDOX_DEPTHS } from '../../data';
 import { insideRing } from './geo';
 
-/** The depths in cm the slices are drawn at, shallowest first. */
-export const DEPTHS = [5, 15, 25, 35];
+/** The depths in cm the slices are drawn at, shallowest first: those the data holds redox values at. */
+export const DEPTHS = REDOX_DEPTHS;
 
 /**
  * The field at one depth: inverse-distance weighting (power 2) of the probes' readings there, so it

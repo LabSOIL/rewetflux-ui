@@ -96,3 +96,8 @@ export const getSeasonalAt = source.getSeasonalAt;
 export const getSeasonsWithData = source.getSeasonsWithData;
 export const getSeasonalRedoxProfiles = source.getSeasonalRedoxProfiles;
 export const getOptions = source.getOptions;
+/** The depths in cm the data holds redox values at, shallowest first. */
+export const REDOX_DEPTHS = source
+  .getOptions('redox')
+  .map(Number)
+  .sort((a, b) => a - b);

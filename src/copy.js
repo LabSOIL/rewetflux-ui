@@ -3,6 +3,12 @@
  * that a change to the text is a change to this file. The three measurement boxes still carry
  * short descriptions of what the map shows, until the project's own text for them arrives.
  */
+import { REDOX_DEPTHS } from './data';
+
+/** `[5, 15, 25]` as "5, 15 and 25". */
+export const listed = items =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
 export const COPY = {
   title: ['BALMOOS', 'WETLAND MONITORING'],
   subtitle:
@@ -31,8 +37,8 @@ export const COPY = {
     },
     measures: [
       { name: 'Gas flux', detail: 'CO₂ and CH₄ exchange between the soil and the air.' },
-      { name: 'Redox potential', detail: 'Soil redox potential at 5, 15, 25 and 35 cm depth.' },
-      { name: 'Temperature and moisture', detail: 'Soil temperature and volumetric water content (m³/m³).' },
+      { name: 'Redox potential', detail: `Soil redox potential at ${listed(REDOX_DEPTHS)} cm depth.` },
+      { name: 'Temperature and moisture', detail: 'Soil temperature and estimated volumetric water content (%).' },
     ],
   },
 };

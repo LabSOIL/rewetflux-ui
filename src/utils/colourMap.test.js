@@ -19,7 +19,7 @@ describe('colormap', () => {
 describe('variableLegend', () => {
   it('titles each variable with its unit', () => {
     expect(variableLegend('Temperature', { values: [1] }).title).toBe('Temperature [°C]');
-    expect(variableLegend('Moisture', { values: [0.2] }).title).toBe('Moisture [VWC]');
+    expect(variableLegend('Moisture', { values: [20] }).title).toBe('Moisture, estimated VWC [%]');
     expect(variableLegend('Redox', { redoxMin: -50, redoxMax: 400 }).title).toBe('Redox [mV]');
   });
 
@@ -58,7 +58,7 @@ describe('positionColour', () => {
 describe('valueText', () => {
   it('names the value with its unit', () => {
     expect(valueText('Temperature', 4.26, 5)).toBe('4.3 °C');
-    expect(valueText('Moisture', 0.3141, 5)).toBe('31.4 %');
+    expect(valueText('Moisture', 31.41, 5)).toBe('31.4 %');
     expect(valueText('Redox', 120.04, 15)).toBe('120.0 mV at 15 cm');
     expect(valueText('Redox', null, 15)).toBe('No data');
   });

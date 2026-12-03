@@ -124,3 +124,11 @@ describe('component imports', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('redox depths', () => {
+  it('are the depths the built-in data holds redox values at, shallowest first', async () => {
+    const { REDOX_DEPTHS } = await import('./index');
+    const held = [...new Set(site.values.filter(v => v.variable === 'redox').map(v => Number(v.option)))];
+    expect(REDOX_DEPTHS).toEqual(held.sort((a, b) => a - b));
+  });
+});

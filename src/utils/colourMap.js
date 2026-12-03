@@ -43,7 +43,7 @@ const LEGEND_TITLES = {
   CO2: 'CO₂ flux [µmol m⁻² s⁻¹]',
   CH4: 'CH₄ flux [nmol m⁻² s⁻¹]',
   Temperature: 'Temperature [°C]',
-  Moisture: 'Moisture [VWC]',
+  Moisture: 'Moisture, estimated VWC [%]',
   Redox: 'Redox [mV]',
 };
 
@@ -92,7 +92,7 @@ export function positionColour(legend, value) {
 }
 
 /**
- * A reading with its unit, as the map's hover names it; moisture is shown as a percentage. `option`
+ * A reading with its unit, as the map's hover names it; moisture is held and shown as a percentage. `option`
  * is the depth in cm, or a flux's chamber setting.
  */
 export function valueText(variable, value, option) {
@@ -101,6 +101,6 @@ export function valueText(variable, value, option) {
   if (variable === 'CH4') return `${value.toFixed(1)} nmol m⁻² s⁻¹, ${option}`;
   if (variable === 'Redox') return `${value.toFixed(1)} mV at ${option} cm`;
   if (variable === 'Temperature') return `${value.toFixed(1)} °C`;
-  if (variable === 'Moisture') return `${(value * 100).toFixed(1)} %`;
+  if (variable === 'Moisture') return `${value.toFixed(1)} %`;
   return 'No data';
 }
