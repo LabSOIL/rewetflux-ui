@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import Landing from './Landing';
+import Landing, { BACKGROUND_POSTER } from './Landing';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -83,8 +83,17 @@ describe('Landing', () => {
 
   it('shows the still until the footage plays, and leaves the footage to load later', () => {
     const video = container.querySelector('.landing-background video');
-    expect(video.getAttribute('poster')).toBe('./balmoos.jpg');
+    expect(video.getAttribute('poster')).toBe(BACKGROUND_POSTER);
     expect(video.getAttribute('preload')).toBe('none');
+  });
+
+  it('shows the still as its own layer, and fades the footage in over it once it plays', () => {
+    const background = container.querySelector('.landing-background');
+    const still = background.querySelector('.landing-background-still');
+    expect(still.style.backgroundImage).toContain(BACKGROUND_POSTER);
+    expect(background.classList.contains('landing-background-shown')).toBe(false);
+    act(() => background.querySelector('video').dispatchEvent(new Event('playing')));
+    expect(background.classList.contains('landing-background-shown')).toBe(true);
   });
 
   it('plays the background footage muted and looped', () => {

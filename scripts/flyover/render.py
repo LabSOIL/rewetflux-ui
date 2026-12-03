@@ -1,4 +1,4 @@
-"""Render the landing page's background loop, public/balmoos.mp4, on the GPU.
+"""Render a background loop for the landing page, src/assets/balmoos.mp4, on the GPU.
 
 It is drawn from what fetch.py and points.py left in the cache: a drone's view of the site, about
 250 m up and tilted 50 degrees down, gliding slowly in a straight line, its end dissolving into its
@@ -14,7 +14,7 @@ size and reduced through a Mitchell-Netravali filter, so detail finer than a pix
 of crawling as the camera moves. The loop is kept near-lossless as master.mp4 in the cache, and the
 web video is encoded from it.
 
-    python3 scripts/flyover/render.py [--cache DIR] [--device N] [--out public/balmoos.mp4]
+    python3 scripts/flyover/render.py [--cache DIR] [--device N] [--out src/assets/balmoos.mp4]
     python3 scripts/flyover/render.py --still 360 frame.png     one frame, to check a change
     python3 scripts/flyover/render.py --altitude 300 --fps 30   to try another camera
     python3 scripts/flyover/render.py --encode-only             re-encode the cached master
@@ -553,7 +553,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--device", type=int, default=0, help="the EGL device to render on (see --list-devices)")
-    parser.add_argument("--out", type=Path, default=ROOT / "public" / "balmoos.mp4")
+    parser.add_argument("--out", type=Path, default=ROOT / "src" / "assets" / "balmoos.mp4")
     parser.add_argument("--encode-only", action="store_true", help="encode the web video from the cached master")
     parser.add_argument("--still", nargs=2, metavar=("FRAME", "PNG"), help="write one frame as a PNG instead")
     parser.add_argument("--altitude", type=float, default=ALTITUDE, help="metres above the ground at the site")

@@ -11,14 +11,17 @@ import { LOGOS } from './partners';
 import { COPY } from '../copy';
 import { animates, expandToWindow, prefersReducedMotion } from './expand';
 import './Landing.css';
+import backgroundVideo from '../assets/balmoos.mp4';
+import backgroundPoster from '../assets/balmoos.jpg';
 
 /**
- * The looping drone footage of the site behind the page, served from `public/`, as H.264, which
- * every browser plays, and its first frame as a still that shows until it plays. Until the files are
- * there, or when the video fails to load, the page shows its plain backdrop instead.
+ * The looping drone lidar footage of the site behind the page, summer and winter side by side, as
+ * H.264, which every browser plays, and its first frame as a still that shows until it plays. Both
+ * are bundled, so each change of either gets a new name and no browser keeps a stale copy. When the
+ * video fails to load, the still stays.
  */
-export const BACKGROUND_VIDEO = './balmoos.mp4';
-export const BACKGROUND_POSTER = './balmoos.jpg';
+export const BACKGROUND_VIDEO = backgroundVideo;
+export const BACKGROUND_POSTER = backgroundPoster;
 
 /**
  * The background footage and its play state. The page opens on the still, and the video starts
@@ -30,6 +33,8 @@ function useBackgroundVideo() {
   const ref = useRef(null);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
+  // Set once the video plays with frames to spare, when it fades in over the still.
+  const [shown, setShown] = useState(false);
 
   // React sets `muted` as a property after the element exists, which some browsers do not count
   // for autoplay, so the video is muted and started here.
@@ -53,7 +58,8 @@ function useBackgroundVideo() {
   const toggle = () => (ref.current?.paused ? play() : ref.current?.pause());
 
   const element = (
-    <div className="landing-background" aria-hidden="true">
+    <div className={`landing-background${shown ? ' landing-background-shown' : ''}`} aria-hidden="true">
+      <div className="landing-background-still" style={{ backgroundImage: `url(${BACKGROUND_POSTER})` }} />
       {!failed && (
         <video
           ref={ref}
@@ -64,6 +70,7 @@ function useBackgroundVideo() {
           playsInline
           preload="none"
           onPlay={() => setPlaying(true)}
+          onPlaying={() => setShown(true)}
           onPause={() => setPlaying(false)}
           onError={() => setFailed(true)}
         />
@@ -144,12 +151,7 @@ export default function Landing() {
                 {video.playing ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
               </button>
             )}
-            <p className="landing-credit">
-              Imagery and elevation &copy;{' '}
-              <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener noreferrer">
-                swisstopo
-              </a>
-            </p>
+            <p className="landing-credit">Drone lidar of the site, June and December 2025</p>
           </div>
           <div className="landing-logos">
             {LOGOS.map(f => (

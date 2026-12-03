@@ -41,7 +41,14 @@ the same spot. It needs FreeCAD's Python modules, NumPy and Matplotlib:
 python3 scripts/tower.py path/to/Tower.stp
 ```
 
-`scripts/flyover/` renders the landing page's background loop, `public/balmoos.mp4`: a drone's view
+The landing page's background loop, `src/assets/balmoos.mp4`, is the project's drone lidar footage of
+the site: summer at the left and winter at the right of one frame, which the two flights' identical
+camera paths let meet at a soft seam. It is the calmest 12 s of the flight slowed to half speed with
+interpolated frames, its last 3 s dissolved into its first, at 960x540, 30 fps and about 4.4 MB in one
+H.264 file. Its first frame, `src/assets/balmoos.jpg`, shows at once and cross-fades into the video
+once it plays; both are bundled, so a changed file gets a new name and no browser keeps a stale copy.
+
+`scripts/flyover/` renders an earlier background loop, made in place of footage: a drone's view
 of the site about 250 m up, rendered from swisstopo data, not filmed. It glides slowly in one straight
 line at a constant speed, without turning or zooming (the motions that make moving pictures
 sickening), and its last seconds dissolve into its first so that it loops. The trees and buildings are
@@ -49,7 +56,7 @@ the swissSURFACE3D lidar points, coloured from the SWISSIMAGE aerial photo and d
 that blend into a canopy, over the swissALTI3D ground. The render runs on the GPU at three times the
 size, averaging several exposures per frame, so nothing flickers; it keeps the loop near-lossless
 in the cache and encodes the web video from it, a 15 s loop at 1280x720, 60 fps and 2.7 MB in two
-passes, with its first frame as `public/balmoos.jpg`. The page shows that still at once, starts the
+passes, with its first frame as the still. The page shows that still at once, starts the
 video only after the rest of the page has loaded, and fades it to 0.55 opacity over its backdrop,
 which lowers the contrast of compression artifacts with it: scored with VMAF as the page shows it,
 the 2.7 MB loop came within a point of a 30 s, 8 MB loop at full opacity. `fetch.py` downloads what it needs (about 3.5 GB
