@@ -1,10 +1,11 @@
 import Slider from '@mui/material/Slider';
 import { useSelection } from '../contexts/SelectionContext';
-import { SEASONS } from '../utils/seasons';
+import { COPY } from '../copy';
+import { REWETTING, SEASONS, timelineAt } from '../utils/seasons';
 import { FONT_SIZE, RADIUS, RAIL_WIDTH, theme } from '../theme';
 
-// One stop per season, evenly spaced, as the data holds one value per season; a season with no
-// reading of the variable shown is dimmed and says so.
+// One stop per season, evenly spaced in date order, as the data holds one value per season; a season
+// with no reading of the variable shown is dimmed and says so.
 const marksFor = withData =>
   SEASONS.map((season, index) => ({
     value: index,
@@ -24,7 +25,15 @@ export default function BottomBar() {
 
   return (
     <div className="bottom-bar" style={bottomBarStyle} role="group" aria-label="Season">
-      <Slider
+      <div style={trackStyle}>
+        {/* The re-wetting as one vertical line across the rail, where it ended on the timeline's scale. */}
+        <div className="rewetting-mark" style={{ ...markStyle, left: `${rewettingAt}%` }} title={COPY.rewetting.title}>
+          <span style={markTextStyle}>
+            {COPY.rewetting.label} {COPY.rewetting.when}
+          </span>
+          <span style={lineStyle} aria-hidden="true" />
+        </div>
+        <Slider
         min={0}
         max={SEASONS.length - 1}
         step={1}
@@ -35,7 +44,8 @@ export default function BottomBar() {
         getAriaValueText={index => SEASONS[index].label + (withData.has(SEASONS[index].key) ? '' : ', no data')}
         aria-label="Season"
         sx={sliderSx(value, SEASONS.flatMap((s, index) => (withData.has(s.key) ? [] : [index])))}
-      />
+        />
+      </div>
     </div>
   );
 }
@@ -64,6 +74,24 @@ function sliderSx(selected, empty) {
   };
 }
 
+// Where the re-wetting ended along the bar, in percent: the line between before and after it.
+const rewettingAt = (timelineAt(REWETTING.to) / (SEASONS.length - 1)) * 100;
+
+const trackStyle = { position: 'relative', flex: 1, display: 'flex', paddingTop: 16 };
+const markStyle = {
+  position: 'absolute',
+  top: 0,
+  bottom: 18,
+  transform: 'translateX(-50%)',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  pointerEvents: 'none',
+  zIndex: 1,
+};
+const lineStyle = { flex: 1, borderLeft: `2px solid ${theme.accentText}` };
+const markTextStyle = { color: theme.accentText, fontSize: FONT_SIZE.small, lineHeight: 1.2, whiteSpace: 'nowrap' };
+
 const bottomBarStyle = {
   position: 'absolute',
   bottom: '30px',
@@ -71,10 +99,11 @@ const bottomBarStyle = {
   right: '50px',
   backgroundColor: theme.panel,
   color: theme.text,
-  padding: '10px 40px',
+  padding: '10px 56px',
   borderTop: `1px solid ${theme.panelBorder}`,
   display: 'flex',
   justifyContent: 'center',
+  alignItems: 'center',
   zIndex: '1000',
   boxSizing: 'border-box',
   overflow: 'hidden',

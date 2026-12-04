@@ -295,7 +295,6 @@ export default function Site3D({ areaColour }) {
   // The cross-section's handles set its direction in degrees and its offset from the polygon's
   // centre as a share of its reach; the rail turns it on and off.
   const [cut, setCut] = useState({ angle: OPENING_CUT_ANGLE, offset: 0 });
-  const cutOn = view.layers && view.crossSection && phase !== 'returning' && phase !== 'fading';
   // Hovering and the cut's profile change often: they are signals, so only their own parts re-render.
   const hover = useMemo(() => signal(null), []);
   const profile = useMemo(() => signal(null), []);
@@ -312,6 +311,9 @@ export default function Site3D({ areaColour }) {
   // the 2D map draws it on, from the sensors its markers are drawn at. With the 3D layers on, the
   // legend is the slices'.
   const sliced = Boolean(rasters?.slices.length);
+  // The cut comes with the 3D layers, where the variable has layers below the ground to cut through.
+  const below = rasters?.slices.some(s => s.depth > 0) ?? false;
+  const cutOn = view.layers && below && phase !== 'returning' && phase !== 'fading';
   const { legend, colours, shown, reading } = useMemo(() => {
     // A variable the map draws no markers for shows no dots either.
     if (!layer) return { legend: null, colours: {}, shown: new Set(), reading: null };

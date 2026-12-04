@@ -1,23 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { SEASONS, openingSeason, seasonWithData } from './seasons';
+import { REWETTING, SEASONS, openingSeason, seasonWithData, timelineAt } from './seasons';
 
 describe('seasons', () => {
-  it('runs winter, spring, summer, autumn, three months each, winter taking December', () => {
-    expect(SEASONS.map(s => s.label)).toEqual(['Winter', 'Spring', 'Summer', 'Autumn']);
-    expect(SEASONS.flatMap(s => s.months).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  it('runs in date order from spring 2025 to winter 2026/27, each season named with its year, winter keyed by December', () => {
+    expect(SEASONS.map(s => s.label)).toEqual(['Spring 2025', 'Summer 2025', 'Autumn 2025', 'Winter 2025/26', 'Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026/27']);
+    expect(SEASONS.map(s => s.key)).toEqual(['2025-spring', '2025-summer', '2025-autumn', '2025-winter', '2026-spring', '2026-summer', '2026-autumn', '2026-winter']);
   });
 
-  it('opens on the first season with a value, in the order of the year above, or summer without one', () => {
-    expect(openingSeason(['autumn', 'spring'])).toBe('spring');
-    expect(openingSeason(['winter', 'summer'])).toBe('winter');
-    expect(openingSeason([])).toBe('summer');
+  it('places a date between the stops, each stop at the middle of its season and a step its three months', () => {
+    expect(timelineAt([2025, 4, 15])).toBeCloseTo(0, 5);
+    expect(timelineAt([2025, 10, 15])).toBeCloseTo(2, 5);
+    expect(timelineAt([2025, 11, 15])).toBeCloseTo(2 + 1 / 3, 5);
   });
 
-  it('keeps a season with a value, else moves to the next with one along the timeline, round from autumn to winter', () => {
-    expect(seasonWithData('winter', ['winter', 'summer'])).toBe('winter');
-    expect(seasonWithData('winter', ['spring', 'summer'])).toBe('spring');
-    expect(seasonWithData('summer', ['spring'])).toBe('spring');
-    expect(seasonWithData('autumn', ['spring', 'summer'])).toBe('spring');
-    expect(seasonWithData('spring', [])).toBe('spring');
+  it('holds the re-wetting from mid October to mid November 2025', () => {
+    expect(REWETTING).toEqual({ from: [2025, 10, 15], to: [2025, 11, 15] });
+  });
+
+  it('opens on the latest season with a value, or the last season without one', () => {
+    expect(openingSeason(['2025-autumn', '2026-spring'])).toBe('2026-spring');
+    expect(openingSeason([])).toBe('2026-winter');
+  });
+
+  it('keeps a season with a value, else moves to the next later one with a value, else the latest earlier one', () => {
+    expect(seasonWithData('2025-winter', ['2025-winter'])).toBe('2025-winter');
+    expect(seasonWithData('2025-winter', ['2025-autumn', '2026-spring'])).toBe('2026-spring');
+    expect(seasonWithData('2026-autumn', ['2025-autumn', '2026-spring'])).toBe('2026-spring');
+    expect(seasonWithData('2026-spring', [])).toBe('2026-spring');
   });
 });

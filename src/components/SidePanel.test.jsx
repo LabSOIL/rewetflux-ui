@@ -95,32 +95,37 @@ describe('SidePanel depth layers', () => {
   });
 });
 
-describe('SidePanel cross-section', () => {
+describe('SidePanel 3D layers', () => {
   let container;
   let root;
 
-  const CrossSection = () => (
+  const View = () => (
     <>
-      <output data-testid="cross-section">{String(useView().crossSection)}</output>
       <output data-testid="spacing">{String(useView().layerSpacing)}</output>
       <output data-testid="layers">{String(useView().layers)}</output>
       <output data-testid="mode">{useView().mode}</output>
     </>
   );
-  const render = async start3D => {
+  // An invented source: soil probes at depths, and a canopy flux by chamber setting at the surface.
+  const SOURCE = {
+    getOptions: variable => ({ redox: [35, 5, 25, 15], moisture: [60, 15], co2: ['uncovered', 'covered'] })[variable] ?? [],
+    getSeasonsWithData: () => ['summer'],
+  };
+  const render = async (start3D, variable = 'moisture', option = 15) => {
     await act(async () => {
       root.render(
         <ViewProvider start3D={() => start3D}>
-          <SelectionProvider source={DEPTHS} initial={{ variable: 'moisture', option: 15 }}>
+          <SelectionProvider source={SOURCE} initial={{ variable, option }}>
             <SidePanel />
-            <CrossSection />
+            <View />
           </SelectionProvider>
         </ViewProvider>,
       );
     });
   };
-  const toggle = () => [...container.querySelectorAll('button')].find(b => b.textContent.includes('Cross-section'));
-  const shown = () => container.querySelector('[data-testid="cross-section"]').textContent;
+  const layersButton = () => [...container.querySelectorAll('button')].find(b => b.textContent.includes('3D layers'));
+  const spacing = () => container.querySelector('input[aria-label="Layer spacing"]');
+  const press = async button => act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true })));
 
   beforeEach(() => {
     container = document.createElement('div');
@@ -133,83 +138,60 @@ describe('SidePanel cross-section', () => {
     container.remove();
   });
 
-  it('offers no cross-section on the 2D map', async () => {
-    await render(false);
-    expect(toggle()).toBeUndefined();
+  it('offers the 3D layers as one button, with no separate cross-section button', async () => {
+    await render(true);
+    await press(layersButton());
+    expect([...container.querySelectorAll('button')].some(b => b.textContent.includes('Cross-section'))).toBe(false);
   });
 
-  const layersButton = () => [...container.querySelectorAll('button')].find(b => b.textContent.includes('3D layers'));
-
-  it('starts with the 3D layers off in 3D, and opens the cross-section under the button once pressed', async () => {
+  it('turns the layers and the spacing slider on and off together without closing the scene', async () => {
     await render(true);
     expect(container.querySelector('[data-testid="layers"]').textContent).toBe('false');
-    expect(toggle()).toBeUndefined();
-    await act(async () => layersButton().dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    const layers = layersButton();
-    expect(layers.nextElementSibling).toBe(toggle());
-    expect(toggle().getAttribute('aria-pressed')).toBe('true');
-    expect(toggle().textContent).toContain('On');
-    expect(shown()).toBe('true');
-
-    await act(async () => toggle().dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(toggle().getAttribute('aria-pressed')).toBe('false');
-    expect(toggle().textContent).toContain('Off');
-    expect(shown()).toBe('false');
-  });
-
-  it('sets the layers from the button without closing the scene, and hides the cut and spacing while off', async () => {
-    await render(true);
-    const layers = layersButton();
-    await act(async () => layers.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(spacing()).toBeNull();
+    await press(layersButton());
     expect(container.querySelector('[data-testid="layers"]').textContent).toBe('true');
-    await act(async () => layers.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(layersButton().getAttribute('aria-pressed')).toBe('true');
+    expect(layersButton().nextElementSibling).toBe(spacing().closest('.spacing-section'));
+    await press(layersButton());
     expect(container.querySelector('[data-testid="layers"]').textContent).toBe('false');
     expect(container.querySelector('[data-testid="mode"]').textContent).toBe('3d');
-    expect(toggle()).toBeUndefined();
-    expect(container.querySelector('input[aria-label="Layer spacing"]')).toBeNull();
-    await act(async () => layers.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(spacing()).toBeNull();
+  });
+
+  it('offers the 3D layers for a surface flux too, without the spacing, as it has no layers below', async () => {
+    await render(true, 'co2', 'uncovered');
+    await press(layersButton());
     expect(container.querySelector('[data-testid="layers"]').textContent).toBe('true');
-    expect(toggle()).toBeDefined();
+    expect(spacing()).toBeNull();
   });
 
   it('keeps the 3D layers button and the layers on when another variable is chosen', async () => {
     vi.useFakeTimers();
     try {
       await render(true);
-      await act(async () => layersButton().dispatchEvent(new MouseEvent('click', { bubbles: true })));
-      expect(container.querySelector('[data-testid="layers"]').textContent).toBe('true');
+      await press(layersButton());
       const trigger = [...container.querySelectorAll('button')].find(b => b.textContent.includes('Variable'));
       await act(async () => {
         trigger.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       });
       await act(async () => vi.advanceTimersByTime(OPEN_MS));
-      const temperature = [...container.querySelectorAll('.popup *')].find(
-        el => el.children.length === 0 && el.textContent === 'Temperature',
-      );
-      await act(async () => temperature.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      const redox = [...container.querySelectorAll('.popup *')].find(el => el.children.length === 0 && el.textContent === 'Redox');
+      await act(async () => redox.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     } finally {
       vi.useRealTimers();
     }
-    expect([...container.querySelectorAll('button')].some(b => b.textContent.includes('3D layers'))).toBe(true);
+    expect(layersButton()).toBeDefined();
     expect(container.querySelector('[data-testid="layers"]').textContent).toBe('true');
     expect(container.querySelector('[data-testid="mode"]').textContent).toBe('3d');
   });
 
-  it('offers the layer spacing as a vertical slider under the cross-section in 3D, and only there', async () => {
-    await render(false);
-    expect(container.querySelector('input[aria-label="Layer spacing"]')).toBeNull();
-
-    act(() => root.unmount());
-    root = createRoot(container);
+  it('sets the layer spacing from a vertical slider', async () => {
     await render(true);
-    expect(container.querySelector('input[aria-label="Layer spacing"]')).toBeNull();
-    await act(async () => layersButton().dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    const slider = container.querySelector('input[aria-label="Layer spacing"]');
+    await press(layersButton());
+    const slider = spacing();
     const section = slider.closest('.spacing-section');
-    expect(toggle().nextElementSibling).toBe(section);
     expect(slider.getAttribute('aria-orientation')).toBe('vertical');
     expect(section.textContent).toContain(`×${DEFAULT_LAYER_SPACING * 10}`);
-
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     await act(async () => {
       setValue.call(slider, '12');

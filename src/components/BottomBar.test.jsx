@@ -7,10 +7,10 @@ import { RAIL_WIDTH } from '../theme';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-// Data with temperature values at 5 cm in summer and autumn, and nothing else.
+// Data with temperature values at 5 cm in winter 2025/26 and spring 2026, and nothing else.
 const source = {
   getOptions: variable => (variable === 'temperature' ? [5] : []),
-  getSeasonsWithData: variable => (variable === 'temperature' ? ['summer', 'autumn'] : []),
+  getSeasonsWithData: variable => (variable === 'temperature' ? ['2025-winter', '2026-spring'] : []),
 };
 
 const TEAL = 'rgb(0, 157, 169)';
@@ -59,16 +59,24 @@ describe('BottomBar', () => {
   const thumb = () => container.querySelector('.bottom-bar input[type="range"]');
   const temperature = { variable: 'temperature', option: 5 };
 
-  it('steps through the four seasons, evenly spaced, whatever the data', async () => {
+  it('steps through the seasons in date order, each with its year, evenly spaced, whatever the data', async () => {
     await render(temperature);
-    expect(labels()).toEqual(['Winter', 'Spring', 'Summer', 'Autumn']);
+    expect(labels()).toEqual(['Spring 2025', 'Summer 2025', 'Autumn 2025', 'Winter 2025/26', 'Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026/27']);
     const left = [...marks()].map(m => parseFloat(m.style.left));
-    expect(left).toEqual([0, 100 / 3, 200 / 3, 100].map(v => expect.closeTo(v, 5)));
+    expect(left).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map(i => expect.closeTo((i * 100) / 7, 5)));
   });
 
-  it('opens on the first season with a value and names it for assistive technology', async () => {
+  it('draws the re-wetting as one vertical line across the rail, where it ended in mid November 2025', async () => {
     await render(temperature);
-    expect(thumb().getAttribute('aria-valuetext')).toBe('Summer');
+    const mark = container.querySelector('.rewetting-mark');
+    expect(mark.textContent).toBe('Re-wetting Oct–Nov 2025');
+    expect(parseFloat(mark.style.left)).toBeCloseTo(((2 + 1 / 3) * 100) / 7, 5);
+    expect(mark.style.width).toBe('');
+  });
+
+  it('opens on the latest season with a value and names it for assistive technology', async () => {
+    await render(temperature);
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Spring 2026');
   });
 
   it('moves to the season picked', async () => {
@@ -77,18 +85,18 @@ describe('BottomBar', () => {
       thumb().focus();
       thumb().dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     });
-    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter, no data');
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Spring 2025, no data');
   });
 
   it('dims the seasons without a value of the variable shown', async () => {
     await render(temperature);
     const opacity = [...container.querySelectorAll('.MuiSlider-markLabel')].map(l => getComputedStyle(l).opacity);
-    expect(opacity).toEqual(['0.45', '0.45', '1', '1']);
+    expect(opacity).toEqual(['0.45', '0.45', '0.45', '1', '1', '0.45', '0.45', '0.45']);
   });
 
   it('shows the selected label light teal and bold', async () => {
-    await render({ ...temperature, season: 'summer' });
-    const selected = [...container.querySelectorAll('.MuiSlider-markLabel')].find(l => l.textContent === 'Summer');
+    await render({ ...temperature, season: '2025-winter' });
+    const selected = [...container.querySelectorAll('.MuiSlider-markLabel')].find(l => l.textContent === 'Winter 2025/26');
     expect(getComputedStyle(selected).color).toBe(LIGHT_TEAL);
     expect(getComputedStyle(selected).fontWeight).toBe('700');
   });
@@ -99,8 +107,8 @@ describe('BottomBar', () => {
     expect(opacity === '' || opacity === '1').toBe(true);
   });
 
-  it('writes no date beside the bar', async () => {
+  it('writes only the re-wetting mark and the seasons on the bar', async () => {
     await render(temperature);
-    expect(container.querySelector('.bottom-bar').textContent).toBe('WinterSpringSummerAutumn');
+    expect(container.querySelector('.bottom-bar').textContent).toBe('Re-wetting Oct–Nov 2025' + ['Spring 2025', 'Summer 2025', 'Autumn 2025', 'Winter 2025/26', 'Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026/27'].join(''));
   });
 });

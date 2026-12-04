@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { SEASONS } from '../utils/seasons';
 import { describe, expect, it } from 'vitest';
 import { createDataSource } from './index';
 import site from './site.json';
@@ -15,12 +16,12 @@ const document = {
     { name: 'Position 2', lon: 8.02, lat: 46.02, variables: ['co2', 'ch4'] },
   ],
   values: [
-    { location: 'Position 1', variable: 'redox', season: 'winter', option: 30, value: -120 },
-    { location: 'Position 1', variable: 'redox', season: 'winter', option: 10, value: 250 },
-    { location: 'Position 1', variable: 'co2', season: 'summer', option: 'covered', value: 4.5 },
-    { location: 'Position 2', variable: 'co2', season: 'spring', option: 'uncovered', value: -1.25 },
-    { location: 'Position 1', variable: 'moisture', season: 'summer', option: 15, value: 0.31 },
-    { location: 'Position 2', variable: 'ch4', season: 'summer', option: 'uncovered', value: null },
+    { location: 'Position 1', variable: 'redox', season: '2025-winter', option: 30, value: -120 },
+    { location: 'Position 1', variable: 'redox', season: '2025-winter', option: 10, value: 250 },
+    { location: 'Position 1', variable: 'co2', season: '2026-summer', option: 'covered', value: 4.5 },
+    { location: 'Position 2', variable: 'co2', season: '2026-spring', option: 'uncovered', value: -1.25 },
+    { location: 'Position 1', variable: 'moisture', season: '2026-summer', option: 15, value: 0.31 },
+    { location: 'Position 2', variable: 'ch4', season: '2026-summer', option: 'uncovered', value: null },
   ],
 };
 
@@ -28,11 +29,11 @@ describe('data source', () => {
   const source = createDataSource(document);
 
   it('returns a seasonal value as it is given, and null where none is given', () => {
-    expect(source.getSeasonalAt('Position 1', 'redox', 10, 'winter')).toBe(250);
-    expect(source.getSeasonalAt('Position 2', 'co2', 'uncovered', 'spring')).toBe(-1.25);
-    expect(source.getSeasonalAt('Position 1', 'redox', 10, 'summer')).toBeNull();
-    expect(source.getSeasonalAt('Position 2', 'ch4', 'uncovered', 'summer')).toBeNull();
-    expect(source.getSeasonalAt('Nowhere', 'redox', 10, 'winter')).toBeNull();
+    expect(source.getSeasonalAt('Position 1', 'redox', 10, '2025-winter')).toBe(250);
+    expect(source.getSeasonalAt('Position 2', 'co2', 'uncovered', '2026-spring')).toBe(-1.25);
+    expect(source.getSeasonalAt('Position 1', 'redox', 10, '2026-summer')).toBeNull();
+    expect(source.getSeasonalAt('Position 2', 'ch4', 'uncovered', '2026-summer')).toBeNull();
+    expect(source.getSeasonalAt('Nowhere', 'redox', 10, '2025-winter')).toBeNull();
   });
 
   it('gives the options a variable has values at, and none for a variable without values', () => {
@@ -42,13 +43,13 @@ describe('data source', () => {
   });
 
   it('lists the seasons with a value of a variable, at an option or at any', () => {
-    expect(source.getSeasonsWithData('co2', 'covered')).toEqual(['summer']);
-    expect(source.getSeasonsWithData('co2')).toEqual(['spring', 'summer']);
+    expect(source.getSeasonsWithData('co2', 'covered')).toEqual(['2026-summer']);
+    expect(source.getSeasonsWithData('co2')).toEqual(['2026-spring', '2026-summer']);
     expect(source.getSeasonsWithData('ch4')).toEqual([]);
   });
 
   it('gives each location with a value of a variable in a season its values by depth', () => {
-    expect(source.getSeasonalProfiles('redox', 'winter')).toEqual([
+    expect(source.getSeasonalProfiles('redox', '2025-winter')).toEqual([
       {
         id: 'Position 1',
         name: 'Position 1',
@@ -56,8 +57,8 @@ describe('data source', () => {
         values: { 10: 250, 30: -120 },
       },
     ]);
-    expect(source.getSeasonalProfiles('redox', 'summer')).toEqual([]);
-    expect(source.getSeasonalProfiles('moisture', 'summer')).toEqual([
+    expect(source.getSeasonalProfiles('redox', '2026-summer')).toEqual([]);
+    expect(source.getSeasonalProfiles('moisture', '2026-summer')).toEqual([
       {
         id: 'Position 1',
         name: 'Position 1',
@@ -85,7 +86,7 @@ describe('data source', () => {
   it('lists every location with no value when the document holds none', () => {
     const empty = createDataSource({ ...document, values: [] });
     expect(empty.getArea().sensors.filter(s => s.profile_type === 'chamber')).toHaveLength(2);
-    expect(empty.getSeasonalAt('Position 1', 'redox', 10, 'winter')).toBeNull();
+    expect(empty.getSeasonalAt('Position 1', 'redox', 10, '2025-winter')).toBeNull();
     expect(empty.getOptions('redox')).toEqual([]);
     expect(empty.getSeasonsWithData('redox')).toEqual([]);
   });
@@ -94,7 +95,7 @@ describe('data source', () => {
 describe('built-in data file', () => {
   const FIELDS = ['location', 'option', 'season', 'value', 'variable'];
   const VARIABLES = ['co2', 'ch4', 'redox', 'temperature', 'moisture'];
-  const SEASON_KEYS = ['winter', 'spring', 'summer', 'autumn'];
+  const SEASON_KEYS = SEASONS.map(s => s.key);
 
   it('holds only the outline, the tower, the locations and the seasonal values', () => {
     expect(Object.keys(site).sort()).toEqual(['locations', 'name', 'outline', 'tower', 'values']);

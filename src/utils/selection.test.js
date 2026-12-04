@@ -34,13 +34,13 @@ describe('optionsFor', () => {
 
 describe('selectVariable', () => {
   // The seasons each variable has values in, at any option.
-  const SEASONS_OF = { co2: ['spring', 'summer'], redox: ['winter', 'spring', 'summer', 'autumn'] };
+  const SEASONS_OF = { co2: ['2026-spring', '2026-summer'], redox: ['2025-autumn', '2025-winter', '2026-spring', '2026-summer'] };
   const seasonsOf = variable => SEASONS_OF[variable] ?? [];
 
   it("moves to the next season with a value of the new variable when the season shown has none", () => {
-    const from = { variable: 'redox', option: 15, season: 'autumn' };
-    expect(selectVariable(from, 'co2', optionsOf, seasonsOf)).toEqual({ variable: 'co2', option: 'uncovered', season: 'spring' });
-    expect(selectVariable({ ...from, season: 'summer' }, 'co2', optionsOf, seasonsOf).season).toBe('summer');
+    const from = { variable: 'redox', option: 15, season: '2025-autumn' };
+    expect(selectVariable(from, 'co2', optionsOf, seasonsOf)).toEqual({ variable: 'co2', option: 'uncovered', season: '2026-spring' });
+    expect(selectVariable({ ...from, season: '2026-summer' }, 'co2', optionsOf, seasonsOf).season).toBe('2026-summer');
   });
 
   it('keeps the option when the new variable offers it', () => {

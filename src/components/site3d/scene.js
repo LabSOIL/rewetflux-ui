@@ -19,7 +19,7 @@ const GROUND_SLAB = 3;
 const SLICE_SLAB = 1.2;
 const EDGE_STEP = 1.5;
 // The tower is drawn true to size close in, and never less than this many pixels tall further out.
-const TOWER_MIN_PIXELS = 96;
+const TOWER_MIN_PIXELS = 56;
 // How far below the lowest ground along a cut the landscape's cut face reaches, in metres.
 const LANDSCAPE_FLOOR = 40;
 // The cut shows only on a tilted view: it turns on above the first tilt and off below the second, in radians.

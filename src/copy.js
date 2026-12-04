@@ -14,6 +14,13 @@ export const COPY = {
   subtitle:
     'How re-wetting changes greenhouse gas emissions from a drained raised bog, at Balmoos in the Canton of Lucerne',
 
+  // The season bar's mark of when the site was re-wetted.
+  rewetting: {
+    label: 'Re-wetting',
+    when: 'Oct–Nov 2025',
+    title: 'The site was re-wetted between mid October and mid November 2025.',
+  },
+
   mapCard: {
     title: 'Explore the site',
   },

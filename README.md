@@ -19,11 +19,11 @@ follow other 3D maps: scroll zooms, drag moves, right-drag or Shift-drag turns a
 with the arrows tilts and turns. The controls at the bottom right zoom; above them, Reset view
 turns the view north up with the site in frame. The 2D map is always north up, and there the
 same button recentres it on the site. With the layers on, zooming in tilts the view and drops the
-deeper layers, until you tilt by hand. Picking a depth peels the layers above it away. The 3D view opens with a
-cross-section that cuts the landscape and the layers along a line, which the rail's Cross-section
-button, under 3D layers, turns off and on: its two
-move handles slide the cut nearer or further, and the turn handles at its ends turn it (Shift
-snaps to 15°), and the Spacing slider under it sets how far apart the layers hang. The basemap
+deeper layers, until you tilt by hand. Picking a depth peels the layers above it away. With the layers on, a
+cross-section cuts the landscape and the layers along a line, where the variable has layers below
+the ground: its two move handles slide the cut nearer or further, and the turn handles at its ends
+turn it (Shift snaps to 15°), and the Spacing slider under the 3D layers button sets how far apart
+the layers hang. A gas flux, measured at the surface, shows its one layer without a cut. The basemap
 switcher at the bottom left steps through the terrain, the topographic map and the aerial imagery,
 in 2D and 3D alike. The site opens on the terrain: swisstopo's swissALTI3D shaded relief, darkened,
 around the site, and inside its outline the site's own elevation from the 0.5 m model at that
@@ -35,12 +35,18 @@ with one, the site keeps the plain relief inside its outline, and points with no
 The site shows seasonal summaries of the project's measurements, one value per position, season
 and depth or chamber setting, in `src/data/site.json`: soil moisture and temperature at 15 and
 60 cm, soil redox at the depths given to its four channels, and CO₂ and CH₄ fluxes for covered and
-uncovered chambers. The seasons are three months each (winter December to February). Moisture and
+uncovered chambers. The seasons are three months each (winter December to February), named with
+their year and laid along the timeline in date order: spring and summer 2025, which hold the first
+gas chamber visits, then the six periods of the project's seasonal soil table, autumn 2025 to winter
+2026/27, with the re-wetting of mid October to mid November 2025 marked on the rail as one vertical
+line where it ended. A chamber visit is one day's runs, so a flux season is the mean of its visit
+days, while the soil loggers record continuously. Moisture and
 temperature are the project's own seasonal values; redox and the fluxes are the seasonal means of
 the raw measurements, each day's readings averaged first, the fluxes from a linear fit of the
 chamber's concentration over each run. The variable menu offers only the variables the data holds
-values of. Choosing a variable or an option that has no value in the season shown moves the
-timeline to the next season that has one.
+values of, and the map opens on the latest season with a value. Choosing a variable or an option
+that has no value in the season shown moves the timeline to the next later season that has one, or
+else the latest earlier one.
 
 Every variable is interpolated the same way, by the project's own mapping method
 (`src/utils/gaussianMap.js`): a 2 m Swiss LV95 grid inside the site outline, each value spread over
@@ -68,7 +74,7 @@ python3 scripts/terrain.py
 
 `scripts/tower.py` writes the tower model, `src/data/tower.glb`, from its CAD STEP file: the parts
 under 50 mm are dropped and the rest meshed to its outline and joins, 2.5 m tall. The 3D view stands
-it near the middle of the polygon, true to size close in and at least 96 px tall further out. The
+it near the middle of the polygon, true to size close in and at least 56 px tall further out. The
 script also draws the 2D map's icon of it from the same mesh (`src/data/tower-icon.png`), shown at
 the same spot. It needs FreeCAD's Python modules, NumPy and Matplotlib:
 

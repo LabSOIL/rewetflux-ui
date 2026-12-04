@@ -42,8 +42,8 @@ export const mapViewOf = map => {
  * the map's view when 3D opened from the map, and null when the site opened in 3D;
  * `returnTo` is where the scene looked as it handed back, `{ lon, lat, metresPerPixel }`;
  * `layers` is whether the 3D layers are on, which tilts the scene and shows the slices; off, the
- * open scene looks straight down. `crossSection` is whether the 3D view cuts through the ground and the slices, on each time
- * the scene opens; `layerSpacing` is how far apart its slices hang, in metres per 10 cm of depth.
+ * open scene looks straight down, and with them on it cuts through the ground and the slices;
+ * `layerSpacing` is how far apart its slices hang, in metres per 10 cm of depth.
  * While the scene is open it registers its camera, `{ zoomIn, zoomOut, reset }`, in `camera`,
  * and sets its heading and tilt in radians, `[azimuth, polar]`, on the `compass` signal.
  */
@@ -54,7 +54,6 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const [shown, setShown] = useState(false);
   const [baseId, setBaseId] = useState(DEFAULT_BASEMAP_ID);
   const [returnTo, setReturnTo] = useState(null);
-  const [crossSection, setCrossSection] = useState(true);
   // The 3D layers start off, so the scene first looks like the map; the rail button turns them on.
   const [layers, setLayers] = useState(false);
   const [layerSpacing, setLayerSpacing] = useState(DEFAULT_LAYER_SPACING);
@@ -101,7 +100,6 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const closed = useCallback(() => {
     setShown(false);
     setMode('2d');
-    setCrossSection(true);
     setLayers(false);
   }, []);
 
@@ -112,13 +110,11 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       shown,
       baseId,
       returnTo,
-      crossSection,
       layers,
       layerSpacing,
       setBaseId,
       setShown,
       setReturnTo,
-      setCrossSection,
       setLayers,
       setLayerSpacing,
       open3D,
@@ -140,7 +136,6 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       shown,
       baseId,
       returnTo,
-      crossSection,
       layers,
       layerSpacing,
       open3D,

@@ -7,7 +7,7 @@ import SidePanel from './components/SidePanel';
 import { getArea, getOptions, getSeasonalAt, getSeasonsWithData } from './data';
 import { SelectionProvider } from './contexts/SelectionContext';
 import { RAIL_WIDTH } from './theme';
-import { openingSeason } from './utils/seasons';
+import { SEASONS, openingSeason } from './utils/seasons';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.IntersectionObserver = class {
@@ -58,7 +58,7 @@ describe('App', () => {
 
   // The season the map opens on, and the moisture depth it shows: from the built-in data.
   const opening = openingSeason(getSeasonsWithData('moisture'));
-  const openingLabel = opening.charAt(0).toUpperCase() + opening.slice(1);
+  const openingLabel = SEASONS.find(s => s.key === opening).label;
   const loggers = getArea().sensors.filter(s => s.profile_type === 'tms');
   const shallowest = getOptions('moisture').sort((a, b) => a - b)[0];
 
@@ -100,7 +100,7 @@ describe('App', () => {
     await act(async () => railButton('Info').click());
   });
 
-  it('opens the bottom bar on the first season with a moisture value and keeps it when the layer changes', async () => {
+  it('opens the bottom bar on the latest season with a moisture value and keeps it when the layer changes', async () => {
     const season = () => container.querySelector('.bottom-bar input[type="range"]').getAttribute('aria-valuetext').split(',')[0];
     expect(season()).toBe(openingLabel);
     await act(async () => railButton('Variable').click());
