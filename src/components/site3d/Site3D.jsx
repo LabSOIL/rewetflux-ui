@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SLICE_VARIABLE, getArea, getSeasonalAt, getSeasonalProfiles, getSeasonsWithData, isInterpolated } from '../../data';
+import { SLICE_VARIABLE, getArea, getSeasonalAt, getSeasonalProfiles, getSeasonsWithData, isInterpolated, sliceLayers } from '../../data';
 import { getSurroundings, getTerrain } from '../../data/terrain';
 import { useSelection } from '../../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView, zoomFor } from '../../contexts/ViewContext';
 import { scaleBar } from '../maps/mapStyle';
 import { theme } from '../../theme';
-import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, valueText, variableLegend } from '../../utils/colourMap';
+import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, fieldText, readingText, variableLegend } from '../../utils/colourMap';
 import { redoxRange } from '../../utils/redoxRange';
 import { openingSeason } from '../../utils/seasons';
-import { BASEMAP_LAYERS } from '../maps/basemap';
+import { baseLayers, washesSite } from '../maps/basemap';
 import Legend from '../maps/Legend';
 import {
-  DEPTHS,
   colourLookup,
   crossSection,
   depthField,
@@ -123,11 +122,12 @@ const cachedModel = () => {
 // Basemap canvases by layers, bounds and zoom: drawn once, whether ahead of time or on opening.
 const canvases = new Map();
 const cachedCanvas = (layers, bounds, zoom) => {
-  const key = `${layers.map(l => l.id).join('+')}|${zoom}|${bounds.join(',')}`;
+  const key = `${layers.map(l => (l.site ? `${l.id}:site` : l.id)).join('+')}|${zoom}|${bounds.join(',')}`;
   if (!canvases.has(key)) canvases.set(key, basemapCanvas(layers, bounds, zoom, theme.mapUnderlay));
   return canvases.get(key);
 };
-const layersOf = baseId => BASEMAP_LAYERS.filter(l => l.id === baseId);
+// The scene opens on a variable, so ahead of opening the bases are readied as they draw with one.
+const layersOf = (baseId, variableShown = true) => baseLayers(baseId, variableShown);
 
 /** The surroundings' Web Mercator bounds, [west, south, east, north], which the map reads to hand over to the scene. */
 export const groundBounds = () => cachedModel().surroundings.terrain.frame.mercatorBounds;
@@ -145,7 +145,7 @@ export function prepareSteps(baseId) {
     () => cachedCanvas(layers, cachedModel().surroundings.terrain.frame.mercatorBounds, SURROUNDINGS_ZOOM),
     () => {
       const model = cachedModel();
-      cachedRasters(model, model.openingSeason);
+      cachedRasters(model, SLICE_VARIABLE, model.openingSeason, null);
     },
     () => {
       loadTower();
@@ -158,30 +158,33 @@ export function prepare(baseId) {
   for (const step of prepareSteps(baseId)) step();
 }
 
-// The rasters by season: painted once, ahead of opening for the season the map opens on.
+// The rasters by variable, season and layers: each painted once, the opening variable's ahead of
+// opening for the season the map opens on.
 const rasterCache = new Map();
-const cachedRasters = (model, season) => {
-  if (!rasterCache.has(season)) rasterCache.set(season, seasonRasters(model, season));
-  return rasterCache.get(season);
+const cachedRasters = (model, variable, season, option) => {
+  const slices = sliceLayers(variable, option);
+  const key = [variable, season, ...slices.map(s => s.key)].join('|');
+  if (!rasterCache.has(key)) rasterCache.set(key, seasonRasters(model, variable, season, slices));
+  return rasterCache.get(key);
 };
 
-// The layer the slices draw, as the legends and readings name it.
-const SLICE_LAYER = LAYER_FOR_VARIABLE[SLICE_VARIABLE];
-
-// The interpolated rasters of one season: a field per depth through the probe readings, painted over
-// the grid on one scale over every depth, so the slices compare.
-function seasonRasters(model, season) {
+// The interpolated rasters of a variable over one season: a field per layer through the positions'
+// values, painted over the grid on one scale over every layer, so the slices compare.
+function seasonRasters(model, variable, season, slices) {
+  const layer = LAYER_FOR_VARIABLE[variable];
   const { toLocal, toLonLat } = model.terrain.frame;
-  const probes = getSeasonalProfiles(SLICE_VARIABLE, season).map(p => {
+  const probes = getSeasonalProfiles(variable, season).map(p => {
     const { x: lon, y: lat } = p.geom['4326'];
     const [x, y] = toLocal(lon, lat);
-    return { name: p.name, x, y, lon, lat, values: DEPTHS.map(d => p.values[d]) };
+    return { name: p.name, x, y, lon, lat, values: slices.map(s => p.values[s.key] ?? null) };
   });
   const range = readingRange(probes) ?? { min: -1, max: 1 };
-  const { colorScale: scale } = variableLegend(SLICE_LAYER, { values: [range.min, range.max] });
+  const { colorScale: scale } = variableLegend(layer, { values: [range.min, range.max], redoxMin: range.min, redoxMax: range.max });
   const colour = colourLookup(value => hexChannels(scale(value).hex()), range.min, range.max);
-  const fields = DEPTHS.map((_, k) => depthField(probes, k, model.mapGrid, toLonLat));
+  const fields = slices.map((_, k) => depthField(probes, k, model.mapGrid, toLonLat));
   return {
+    layer,
+    slices,
     probes,
     fields,
     colour,
@@ -202,19 +205,12 @@ function mapView(model, from) {
   };
 }
 
-// A slice's or probe's value with its unit, as the map's hover names it.
-const sliceValue = value => valueText(SLICE_LAYER, value);
-
-function tooltipText(hover, reading, fieldLabel) {
-  if (hover.kind === 'slice') {
-    return Number.isFinite(hover.value)
-      ? `${hover.depth} cm: ${sliceValue(hover.value)} (interpolated)`
-      : `${hover.depth} cm: no data`;
-  }
+// A slice's or probe's value, named as the map's hover names a value, of the layer the slices draw.
+function tooltipText(hover, reading, fieldLabel, layer) {
+  if (hover.kind === 'slice') return fieldText(layer, hover.value, hover.key) ?? `${hover.label}: no data`;
   if (hover.kind === 'probe') {
-    return Number.isFinite(hover.value)
-      ? `${hover.name}, ${hover.depth} cm: ${sliceValue(hover.value)}`
-      : `${hover.name}, ${hover.depth} cm: no reading`;
+    const text = readingText(layer, hover.value, hover.key);
+    return text ? `${hover.name}, ${text}` : `${hover.name}, ${hover.key}: no reading`;
   }
   if (hover.kind === 'field') return fieldLabel?.(hover.value) ?? null;
   if (hover.kind === 'ground') return `Ground ${hover.elevation.toFixed(1)} m`;
@@ -222,12 +218,13 @@ function tooltipText(hover, reading, fieldLabel) {
   return hover.name;
 }
 
-function HoverTip({ hover, reading, fieldLabel }) {
+function HoverTip({ hover, reading, fieldLabel, layer }) {
   const at = useSignal(hover);
   if (!at) return null;
   // A point or the tower takes the 2D map's own hover label, above it, so the two views match.
   if (at.anchor) {
-    const value = at.kind === 'position' ? reading?.(at.name) : null;
+    const value =
+      at.kind === 'position' ? reading?.(at.name) : at.kind === 'probe' ? readingText(layer, at.value, at.key) : null;
     return (
       <div
         className="leaflet-tooltip leaflet-tooltip-top site3d-map-tooltip"
@@ -245,7 +242,7 @@ function HoverTip({ hover, reading, fieldLabel }) {
       </div>
     );
   }
-  const text = tooltipText(at, reading, fieldLabel);
+  const text = tooltipText(at, reading, fieldLabel, layer);
   if (!text) return null;
   return (
     <div className="site3d-tooltip" style={{ left: at.clientX, top: at.clientY }}>
@@ -270,9 +267,9 @@ function ScaleBar({ groundScale }) {
   );
 }
 
-function CutProfile({ profile, colour, base }) {
+function CutProfile({ profile, colour, base, layers }) {
   const samples = useSignal(profile);
-  return samples ? <ProfilePanel samples={samples} colour={colour} base={base} /> : null;
+  return samples ? <ProfilePanel samples={samples} colour={colour} base={base} layers={layers} /> : null;
 }
 
 /**
@@ -288,6 +285,9 @@ export default function Site3D({ areaColour }) {
   // The basemap the detail tiles are drawn from, read when they are asked for.
   const baseId = useRef(view.baseId);
   baseId.current = view.baseId;
+  const variableShown = Boolean(variable);
+  const shownRef = useRef(variableShown);
+  shownRef.current = variableShown;
   // Opened from the map, the scene starts where the map was; opened by a link, where the map opened.
   const start = useRef(mapView(model, view.from ?? view.readMap()));
   const [phase, setPhase] = useState('loading');
@@ -300,13 +300,17 @@ export default function Site3D({ areaColour }) {
   const profile = useMemo(() => signal(null), []);
   const groundScale = useMemo(() => signal(null), []);
 
-  const rasters = useMemo(() => cachedRasters(model, season), [model, season]);
+  const layer = LAYER_FOR_VARIABLE[variable];
+  // The variable's layers over the season: a slice per depth, or one at the ground for the setting shown.
+  const rasters = useMemo(
+    () => (layer ? cachedRasters(model, variable, season, option) : null),
+    [layer, model, variable, season, option],
+  );
 
   // Every variable colours the position dots by its value at the depth and season, on the legend
   // the 2D map draws it on, from the sensors its markers are drawn at. With the 3D layers on, the
-  // sliced variable's legend is the slices'.
-  const sliced = variable === SLICE_VARIABLE;
-  const layer = LAYER_FOR_VARIABLE[variable];
+  // legend is the slices'.
+  const sliced = Boolean(rasters?.slices.length);
   const { legend, colours, shown, reading } = useMemo(() => {
     // A variable the map draws no markers for shows no dots either.
     if (!layer) return { legend: null, colours: {}, shown: new Set(), reading: null };
@@ -336,7 +340,7 @@ export default function Site3D({ areaColour }) {
     return { pixels: paintField(valueAt, model.coverage, model.grid, colour), valueAt };
   }, [variable, layer, legend, mapLook, model, option, season]);
   const fieldLabel = useMemo(
-    () => (layer ? value => (Number.isFinite(value) ? `${option} cm: ${valueText(layer, value, option)} (interpolated)` : null) : null),
+    () => (layer ? value => fieldText(layer, value, option) : null),
     [layer, option],
   );
 
@@ -356,7 +360,7 @@ export default function Site3D({ areaColour }) {
           to: line.to,
           count: CUT_SAMPLES,
           heightAt: model.terrain.heightAt,
-          fields: rasters.fields,
+          fields: rasters?.fields ?? [],
           ring: model.ring,
         }),
         landscape:
@@ -394,8 +398,8 @@ export default function Site3D({ areaColour }) {
       zoomOf: resolution => zoomFor(resolution, lat),
       detail: {
         baseZoom: SURROUNDINGS_ZOOM,
-        maxZoom: () => Math.max(...layersOf(baseId.current).map(l => l.maxNativeZoom)),
-        draw: (bounds, zoom) => basemapCanvas(layersOf(baseId.current), bounds, zoom, theme.mapUnderlay),
+        maxZoom: () => Math.max(...layersOf(baseId.current, shownRef.current).map(l => l.maxNativeZoom)),
+        draw: (bounds, zoom) => basemapCanvas(layersOf(baseId.current, shownRef.current), bounds, zoom, theme.mapUnderlay),
       },
       onGroundScale: groundScale.set,
       onPastGround: () => leavePast.current(),
@@ -428,13 +432,13 @@ export default function Site3D({ areaColour }) {
   // upload before the scene shows, so its first frames do not stall.
   useEffect(() => {
     let cancelled = false;
-    const layers = layersOf(view.baseId);
+    const layers = layersOf(view.baseId, variableShown);
     const draw = (bounds, zoom) => cachedCanvas(layers, bounds, zoom);
     const aroundBounds = model.surroundings.terrain.frame.mercatorBounds;
     Promise.all([draw(model.terrain.frame.mercatorBounds, BASEMAP_ZOOM), draw(aroundBounds, SURROUNDINGS_ZOOM)]).then(
       ([block, around]) => {
         if (cancelled) return;
-        scene.current.setAreaWash(!layers.some(layer => layer.site));
+        scene.current.setAreaWash(washesSite(view.baseId));
         scene.current.setBasemap(block);
         scene.current.setSurroundingsBasemap(around);
         scene.current.setDetail(null);
@@ -446,17 +450,18 @@ export default function Site3D({ areaColour }) {
     return () => {
       cancelled = true;
     };
-  }, [view.baseId, model]);
+  }, [view.baseId, model, variableShown]);
 
   useEffect(() => {
-    scene.current.setRasters({ ...rasters, grid: model.grid });
+    if (rasters?.slices.length) scene.current.setRasters({ ...rasters, grid: model.grid });
   }, [rasters, model]);
 
   // The slices, their labels and the probes show only with the 3D layers on, and only for the sliced variable.
   useEffect(() => {
-    scene.current.setSelectedDepth(sliced && view.layers ? option : null);
+    const selected = sliced && view.layers ? rasters.slices.find(s => s.key === option || s.key === Number(option)) : null;
+    scene.current.setSelectedDepth(selected ? selected.depth : null);
     scene.current.setLayersShown(sliced && view.layers);
-  }, [sliced, option, view.layers]);
+  }, [sliced, rasters, option, view.layers]);
 
   useEffect(() => {
     scene.current.setPositionColours(colours, shown);
@@ -535,8 +540,8 @@ export default function Site3D({ areaColour }) {
         <div className="map-card site3d-card">
           {legend && <Legend {...legend} />}
         </div>
-        {cutOn && sliced && <CutProfile profile={profile} colour={rasters.colour} base={model.terrain.base} />}
-        <HoverTip hover={hover} reading={reading} fieldLabel={fieldLabel} />
+        {cutOn && sliced && <CutProfile profile={profile} colour={rasters.colour} base={model.terrain.base} layers={rasters.slices} />}
+        <HoverTip hover={hover} reading={reading} fieldLabel={fieldLabel} layer={layer} />
         {!view.layers && <ScaleBar groundScale={groundScale} />}
         <div className="site3d-attribution">
           Terrain and basemap &copy;{' '}

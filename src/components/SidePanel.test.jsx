@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SidePanel from './SidePanel';
 import { SelectionProvider, useSelection } from '../contexts/SelectionContext';
-import { ViewProvider, useView } from '../contexts/ViewContext';
+import { DEFAULT_LAYER_SPACING, ViewProvider, useView } from '../contexts/ViewContext';
 import { CLOSE_MS, OPEN_MS } from '../utils/hoverPopup';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -172,10 +172,12 @@ describe('SidePanel cross-section', () => {
     expect(toggle()).toBeDefined();
   });
 
-  it('offers no 3D layers button for another variable, and turns layers off when one is chosen', async () => {
+  it('keeps the 3D layers button and the layers on when another variable is chosen', async () => {
     vi.useFakeTimers();
     try {
       await render(true);
+      await act(async () => layersButton().dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      expect(container.querySelector('[data-testid="layers"]').textContent).toBe('true');
       const trigger = [...container.querySelectorAll('button')].find(b => b.textContent.includes('Variable'));
       await act(async () => {
         trigger.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
@@ -188,8 +190,8 @@ describe('SidePanel cross-section', () => {
     } finally {
       vi.useRealTimers();
     }
-    expect([...container.querySelectorAll('button')].some(b => b.textContent.includes('3D layers'))).toBe(false);
-    expect(container.querySelector('[data-testid="layers"]').textContent).toBe('false');
+    expect([...container.querySelectorAll('button')].some(b => b.textContent.includes('3D layers'))).toBe(true);
+    expect(container.querySelector('[data-testid="layers"]').textContent).toBe('true');
     expect(container.querySelector('[data-testid="mode"]').textContent).toBe('3d');
   });
 
@@ -206,7 +208,7 @@ describe('SidePanel cross-section', () => {
     const section = slider.closest('.spacing-section');
     expect(toggle().nextElementSibling).toBe(section);
     expect(slider.getAttribute('aria-orientation')).toBe('vertical');
-    expect(section.textContent).toContain('×300');
+    expect(section.textContent).toContain(`×${DEFAULT_LAYER_SPACING * 10}`);
 
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     await act(async () => {

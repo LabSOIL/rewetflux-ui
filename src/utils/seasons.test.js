@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEASONS, openingSeason } from './seasons';
+import { SEASONS, openingSeason, seasonWithData } from './seasons';
 
 describe('seasons', () => {
   it('runs winter, spring, summer, autumn, three months each, winter taking December', () => {
@@ -11,5 +11,13 @@ describe('seasons', () => {
     expect(openingSeason(['autumn', 'spring'])).toBe('spring');
     expect(openingSeason(['winter', 'summer'])).toBe('winter');
     expect(openingSeason([])).toBe('summer');
+  });
+
+  it('keeps a season with a value, else moves to the next with one along the timeline, round from autumn to winter', () => {
+    expect(seasonWithData('winter', ['winter', 'summer'])).toBe('winter');
+    expect(seasonWithData('winter', ['spring', 'summer'])).toBe('spring');
+    expect(seasonWithData('summer', ['spring'])).toBe('spring');
+    expect(seasonWithData('autumn', ['spring', 'summer'])).toBe('spring');
+    expect(seasonWithData('spring', [])).toBe('spring');
   });
 });

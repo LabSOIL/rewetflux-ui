@@ -78,7 +78,7 @@ describe('App', () => {
   it('opens a popup with a chip per variable, and a pick changes the selection and closes the popup', async () => {
     expect(container.querySelector('.popup')).toBeNull();
     await act(async () => railButton('Variable').click());
-    expect(chips()).toEqual(['Redox', 'Temperature', 'Moisture']);
+    expect(chips()).toEqual(['CO₂ flux', 'CH₄ flux', 'Redox', 'Temperature', 'Moisture']);
     await act(async () => pickChip('Temperature'));
     expect(container.querySelector('.popup')).toBeNull();
     expect(railButton('Variable').querySelector('.current-selection').textContent).toBe('Temperature');
@@ -96,7 +96,7 @@ describe('App', () => {
   it('lists in the info panel only the measures the map shows', async () => {
     await act(async () => railButton('Info').click());
     const names = [...container.querySelectorAll('.popup .about-body p strong')].map(el => el.textContent);
-    expect(names).toEqual(['Redox potential', 'Temperature and moisture']);
+    expect(names).toEqual(['Gas flux', 'Redox potential', 'Temperature and moisture']);
     await act(async () => railButton('Info').click());
   });
 

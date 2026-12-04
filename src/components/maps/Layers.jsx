@@ -2,7 +2,7 @@ import React from 'react';
 import { ImageOverlay, Pane, TileLayer } from 'react-leaflet';
 import { getArea } from '../../data';
 import { mercator } from '../site3d/geo';
-import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, thumbnailTiles, tileOptions } from './basemap';
+import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, baseLayers, thumbnailTiles, tileOptions } from './basemap';
 
 export { DEFAULT_BASEMAP_ID };
 
@@ -38,12 +38,12 @@ const shaded = layer =>
         ? undefined
         : { add: event => (event.target.getContainer().style.filter = `brightness(${layer.brightness})`) };
 
-/** The tile layer of the chosen base, and the site's elevation over it where the base has one. */
-export const BaseLayers = ({ baseId }) => (
+/** The tile layer of the chosen base, and the site's elevation over it where the base draws it. */
+export const BaseLayers = ({ baseId, variableShown }) => (
     <>
         {/* The site's elevation: over the tiles, under the interpolated field. */}
         <Pane name="elevationPane" style={{ zIndex: 300 }} />
-        {BASEMAP_LAYERS.filter(layer => layer.id === baseId).map(layer => (
+        {baseLayers(baseId, variableShown).map(layer => (
             <React.Fragment key={layer.id}>
                 <TileLayer {...tileOptions(layer)} eventHandlers={shaded(layer)} />
                 {layer.site && <ImageOverlay url={layer.site.url} bounds={layer.site.bounds} pane="elevationPane" />}

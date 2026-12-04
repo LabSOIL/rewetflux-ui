@@ -66,10 +66,8 @@ export const theme = {
   textShadow: '0 2px 10px rgba(0, 0, 0, 0.6)',
   // An area on the map with no value to colour it by.
   noData: '#000000',
-  // The ring round every position marker, and the thin dark edge outside it, so a marker stands
-  // apart from a field coloured on the same scale as its fill.
-  markerRing: '#ffffff',
-  markerEdge: '#1a1a1a',
+  // The border of every position marker, round its value's colour, as the project's maps draw them.
+  markerEdge: '#000000',
   // The colour scales of the measured variables, low to high.
   scales: {
     redox: ['#2166ac', '#67a9cf', '#d1e5f0', '#f7f7f7', '#fddbc7', '#ef8a62', '#b2182b'],

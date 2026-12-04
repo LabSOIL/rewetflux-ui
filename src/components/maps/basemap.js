@@ -31,6 +31,8 @@ export const BASEMAP_LAYERS = [
     brightness: 0.55,
     maxNativeZoom: 18,
     site: SITE_ELEVATION,
+    // The relief draws the site's ground plainly, so no tint over it reads as a value.
+    wash: false,
   },
   {
     id: 'topo',
@@ -51,6 +53,16 @@ export const BASEMAP_LAYERS = [
 ];
 
 export const DEFAULT_BASEMAP_ID = 'terrain';
+
+/** Whether the site's polygon takes its tint over a base: not where the base draws the site's ground itself. */
+export const washesSite = baseId => BASEMAP_LAYERS.find(layer => layer.id === baseId)?.wash !== false;
+
+/**
+ * The layers a base draws. The site's elevation shows only while no variable is shown: its colours
+ * would read as the variable's over the points, so with one the site takes the plain relief around it.
+ */
+export const baseLayers = (baseId, variableShown) =>
+  BASEMAP_LAYERS.filter(layer => layer.id === baseId).map(layer => (variableShown ? { ...layer, site: null } : layer));
 
 /** The map's deepest zoom: the deepest native zoom of any of the layers. */
 export const MAX_ZOOM = Math.max(...BASEMAP_LAYERS.map(layer => layer.maxNativeZoom));

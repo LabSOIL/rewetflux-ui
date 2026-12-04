@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import chroma from 'chroma-js';
-import { colormap, getColorScale, getPalette, legendLabel, positionColour, valueText, variableLegend } from './colourMap';
+import { colormap, fieldText, getColorScale, getPalette, legendLabel, positionColour, valueText, variableLegend } from './colourMap';
 
 describe('colormap', () => {
   it('returns null for a value that is not finite', () => {
@@ -66,6 +66,16 @@ describe('valueText', () => {
   });
 });
 
+describe('fieldText', () => {
+  it('names an interpolated value with its depth, or the chamber setting a flux is read at', () => {
+    expect(fieldText('Moisture', 85.24, 15)).toBe('15 cm: 85.2 % (interpolated)');
+    expect(fieldText('Temperature', 4.26, 60)).toBe('60 cm: 4.3 °C (interpolated)');
+    expect(fieldText('Redox', 120.04, 15)).toBe('120.0 mV at 15 cm (interpolated)');
+    expect(fieldText('CO2', 3.214, 'uncovered')).toBe('3.21 µmol m⁻² s⁻¹, uncovered (interpolated)');
+    expect(fieldText('CH4', NaN, 'covered')).toBeNull();
+  });
+});
+
 describe('legendLabel', () => {
   it('gives whole numbers over a wide span and decimals over a narrow one', () => {
     expect(legendLabel(412.4, -150, 412.4)).toBe('412');
@@ -74,3 +84,4 @@ describe('legendLabel', () => {
     expect(legendLabel(9.1, 2.4, 9.1)).toBe('9.1');
   });
 });
+

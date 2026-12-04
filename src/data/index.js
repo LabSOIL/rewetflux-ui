@@ -104,14 +104,30 @@ export const REDOX_DEPTHS = source
   .map(Number)
   .sort((a, b) => a - b);
 
-/**
- * The one variable the site interpolates and the 3D view draws as slices at its depths: soil
- * moisture, the variable the project maps by its own method. Every other variable shows as points.
- */
+/** The variable the 3D view draws as slices at its depths: soil moisture. */
 export const SLICE_VARIABLE = 'moisture';
 
-/** Whether the site draws a variable's interpolated field, in 2D and in 3D. */
-export const isInterpolated = variable => variable === SLICE_VARIABLE;
+/**
+ * Whether the site draws a variable's interpolated field, in 2D and in 3D: every variable the data
+ * holds, each by the project's mapping method, under its points.
+ */
+export const isInterpolated = variable => source.getOptions(variable).length > 0;
+
+/**
+ * The layers the 3D view draws a variable as, shallowest first, `[{ key, depth, label }]`: one per
+ * depth in cm where its options are depths, else the one option shown, at the ground. `key` is the
+ * option a layer draws.
+ */
+export function sliceLayers(variable, option, from = source) {
+  const options = from.getOptions(variable);
+  if (options.length && options.every(o => Number.isFinite(Number(o)))) {
+    return options
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map(depth => ({ key: depth, depth, label: `${depth} cm` }));
+  }
+  return option == null ? [] : [{ key: option, depth: 0, label: String(option) }];
+}
 
 /** The depths in cm the data holds values of the sliced variable at, shallowest first. */
 export const SLICE_DEPTHS = source

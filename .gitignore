@@ -30,3 +30,4 @@ package-lock.json
 # Python
 __pycache__
 .venv
+fields/

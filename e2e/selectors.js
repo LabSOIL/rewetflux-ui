@@ -20,17 +20,8 @@ export const MARKERS = 'path.leaflet-interactive, .leaflet-marker-icon';
 export const RAIL_BUTTONS = '.side-panel button';
 export const RAIL_POPUPS = ['Variable', 'Info'];
 export const DEPTH_GAUGE = '.depth-gauge';
-export const LOGO_IMAGES = '.landing-logos img';
 export const MAP_CONTAINER = '.leaflet-container';
-export const SITE_3D = {
-    root: '.site3d',
-    canvas: '.site3d-canvas canvas',
-    card: '.site3d-card',
-    open: '.site3d[data-phase="open"]',
-    profile: '.site3d-profile',
-    cutMove: '.site3d-cut-move',
-    cutTurn: '.site3d-cut-turn',
-};
+
 export const TILE_URL = /wmts20\.geo\.admin\.ch/;
 
 export const WINDOW_SIZES = [

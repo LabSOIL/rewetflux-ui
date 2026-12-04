@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { DEPTHS } from './fields';
 import { frameDecision } from './frames';
 import { bearing, densifyRing, innerPoint, insideRing, labelCorner, mercator, offsetThrough, ringCentre, ringSpan, viewCutAngle, viewFootprint, withinGround, LEAVE_MARGIN } from './geo';
 import { detailView, needsDetail } from './detail';
@@ -10,7 +9,7 @@ import { theme } from '../../theme';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_FILL_PIXELS, MARKER_OUTER_PIXELS, MARKER_RADIUS, MARKER_STROKE_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
+import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_FILL_PIXELS, MARKER_OUTER_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
 import { getTowerIcon } from '../../data/tower';
 import { getTower } from '../../data';
 
@@ -19,7 +18,6 @@ const FOV = 30;
 const GROUND_SLAB = 3;
 const SLICE_SLAB = 1.2;
 const EDGE_STEP = 1.5;
-const PROBE_TOP = 8;
 // The tower is drawn true to size close in, and never less than this many pixels tall further out.
 const TOWER_MIN_PIXELS = 96;
 // How far below the lowest ground along a cut the landscape's cut face reaches, in metres.
@@ -43,10 +41,9 @@ const TURN_ICON =
 // Hovering picks at most this often, and never while the view is dragged.
 const PICK_MS = 100;
 // The position dots keep the 2D map's marker size on screen at every distance: the coloured dot
-// its fill, inside a white ring and a dark edge, each a larger sphere seen from inside.
+// its fill, inside a black border, a larger sphere seen from inside.
 const DOT_PIXELS = MARKER_FILL_PIXELS;
 const DOT_RADIUS = 1.1;
-const RING_SCALE = (MARKER_RADIUS + MARKER_STROKE_PIXELS / 2) / MARKER_FILL_PIXELS;
 const EDGE_SCALE = MARKER_OUTER_PIXELS / MARKER_FILL_PIXELS;
 // How near the pointer must come to a dot's edge, or to the tower's upright, to hover it, in pixels.
 const HOVER_PIXELS = 6;
@@ -83,7 +80,7 @@ const KEY_TURN = (5 * Math.PI) / 180;
 // Unselected slices are drawn at this share of their colour.
 const DIMMED = 0.5;
 // The share of its colour the basemap around the layers keeps at full tilt, so it does not compete with them.
-const BASEMAP_SHARE = 0.1;
+const BASEMAP_SHARE = 0.25;
 // The surroundings' detail tiles are drawn once the view has rested this long, no more than this many pixels across.
 const DETAIL_SETTLE_MS = 150;
 const DETAIL_PIXELS = 3072;
@@ -112,8 +109,8 @@ const maxTilt = distance =>
 // A colour from 0 to 255 sRGB channels, or the no-data grey when there is no value.
 const channels = rgb => (rgb ? new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace) : MISSING.clone());
 // The vertical drop in metres below the ground of a depth's slice, at `spacing` metres per 10 cm:
-// the shallowest lies on the ground, each deeper one a step further down.
-const drop = (spacing, depth) => (spacing * (depth - DEPTHS[0])) / 10;
+// the shallowest, at `top`, lies on the ground, each deeper one a step further down.
+const sliceDrop = (spacing, depth, top) => (spacing * (depth - top)) / 10;
 
 function groundGeometry(terrain) {
   const { nx, ny, heights, eastOf, northOf } = terrain;
@@ -240,7 +237,8 @@ export class SiteScene {
     this.pickedAt = 0;
     this.chosenSpacing = spacing;
     this.spacing = 0;
-    this.layersShown = true;
+    // Until the view says otherwise, the scene stands in for the map, its layers hidden.
+    this.layersShown = false;
     this.shade = 1;
     this.dragging = false;
     this.steering = false;
@@ -331,7 +329,8 @@ export class SiteScene {
     // Far enough that the view crosses the surroundings' edge, and hands over, in a window of any shape.
     this.maxDistance = Math.max(MAX_DISTANCE, (1.05 * Math.max(aw, ah)) / Math.tan((FOV / 2) * (Math.PI / 180)));
     this.controls.maxDistance = this.maxDistance;
-    this.buildSlices();
+    // The slices come with the variable's rasters, one per layer it holds.
+    this.slices = [];
     this.buildPositions(positions);
     this.probes = new THREE.Group();
     this.scene.add(this.probes);
@@ -482,42 +481,68 @@ export class SiteScene {
     material.customProgramCacheKey = () => 'detail';
   }
 
-  buildSlices() {
-    this.slices = DEPTHS.map(depth => {
+  // Stops tracking a material and frees it.
+  untrack(material) {
+    if (!material) return;
+    this.disposables = this.disposables.filter(m => m !== material);
+    for (const group of Object.keys(this.clippable)) this.clippable[group] = this.clippable[group].filter(m => m !== material);
+    material.map?.dispose();
+    material.dispose();
+  }
+
+  // The drop below the ground of a depth's slice at a spacing, the shallowest slice on the ground.
+  dropOf(spacing, depth) {
+    return sliceDrop(spacing, depth, this.slices[0]?.depth ?? 0);
+  }
+
+  /**
+   * One slice per layer of the variable shown, `[{ key, depth, label }]` shallowest first: `key` the
+   * option it draws, `depth` in cm where it hangs and `label` its name. The slices of another
+   * variable are taken down first.
+   */
+  buildSlices(layers) {
+    for (const slice of this.slices) {
+      this.scene.remove(slice.group);
+      slice.label.element.remove();
+      slice.outline.geometry.dispose();
+      slice.wall?.geometry.dispose();
+      for (const material of [slice.material, slice.outline.material, slice.wallMaterial]) this.untrack(material);
+    }
+    this.slices = layers.map(({ key, depth, label: name }, index) => {
       const group = new THREE.Group();
       const material = this.track(new THREE.MeshLambertMaterial({ color: theme.disabled, alphaTest: 0.5, side: THREE.DoubleSide }));
       const mesh = new THREE.Mesh(this.geometry, material);
-      mesh.userData = { kind: 'slice', depth };
+      mesh.userData = { kind: 'slice', depth, key, label: name, index };
       const outline = new THREE.Line(
         lineGeometry(this.edge.map(([x, y]) => [x, this.terrain.heightAt(x, y) + 0.2, -y])),
         this.track(new THREE.LineBasicMaterial({ color: theme.white, transparent: true, opacity: 0.55 })),
       );
-      const label = makeLabel(`${depth} cm`, () => this.onPick?.(depth));
+      const label = makeLabel(name, () => this.onPick?.(key));
       label.element.classList.add('site3d-depth-label');
       group.add(mesh, outline, label);
       group.visible = false;
       this.scene.add(group);
-      return { depth, group, mesh, material, outline, label, wall: null };
+      return { key, depth, group, mesh, material, outline, label, wall: null };
     });
+    this.labelCorner = null;
   }
 
   buildPositions(positions) {
     const geometry = new THREE.SphereGeometry(DOT_RADIUS, 16, 12);
-    // Drawn over the ground and the layers, edge, ring and dot in turn, as the 2D map draws its
-    // markers over the field, so no surface cuts into a marker.
-    const overlay = { depthTest: false, depthWrite: false };
-    const ring = this.track(new THREE.MeshBasicMaterial({ color: theme.markerRing, side: THREE.BackSide, ...overlay }), 'basemap');
+    // Drawn over the ground and the layers, border and dot in turn, as the 2D map draws its
+    // markers over the field, so no surface cuts into a marker. Transparent, so they draw in the
+    // same pass as the polygon's fill and the field on it, after them by their render order.
+    const overlay = { depthTest: false, depthWrite: false, transparent: true };
     const edge = this.track(new THREE.MeshBasicMaterial({ color: theme.markerEdge, side: THREE.BackSide, ...overlay }), 'basemap');
+    this.dotGeometry = geometry;
     this.dots = positions.map(({ id, name, x, y }) => {
       // Unlit, so a dot shows its legend colour as the 2D marker does.
       const dot = new THREE.Mesh(geometry, this.track(new THREE.MeshBasicMaterial({ color: theme.white, ...overlay }), 'basemap'));
       dot.renderOrder = 12;
-      for (const [material, scale, order] of [[ring, RING_SCALE, 11], [edge, EDGE_SCALE, 10]]) {
-        const shell = new THREE.Mesh(geometry, material);
-        shell.scale.setScalar(scale);
-        shell.renderOrder = order;
-        dot.add(shell);
-      }
+      const border = new THREE.Mesh(geometry, edge);
+      border.scale.setScalar(EDGE_SCALE);
+      border.renderOrder = 11;
+      dot.add(border);
       dot.position.set(x, this.terrain.heightAt(x, y) + DOT_RADIUS * EDGE_SCALE, -y);
       dot.userData = { kind: 'position', name, id, ground: this.terrain.heightAt(x, y) };
       this.scene.add(dot);
@@ -535,16 +560,23 @@ export class SiteScene {
   setPositionColours(colours, shown = null) {
     for (const dot of this.dots) {
       const { name, id } = dot.userData;
-      dot.visible = (!shown || shown.has(id)) && colours[name] !== null;
+      dot.userData.shown = (!shown || shown.has(id)) && colours[name] !== null;
       dot.material.color.set(name in colours ? (colours[name] ?? theme.white) : theme.white);
     }
+    this.showDots();
     this.invalidate();
+  }
+
+  // The ground's markers show while the layers are off; with them on, each layer carries its own.
+  showDots() {
+    for (const dot of this.dots) dot.visible = dot.userData.shown !== false && !this.layersShown;
   }
 
   /** Shows or hides the depth slices, their labels and the probes, which draw the sliced variable only. */
   setLayersShown(shown) {
     this.layersShown = shown;
     this.probes.visible = shown;
+    this.showDots();
     this.applyMapLook();
     this.layout();
     this.invalidate();
@@ -580,11 +612,12 @@ export class SiteScene {
     return (2 * this.currentView().radius * Math.tan((FOV / 2) * (Math.PI / 180))) / height;
   }
 
-  // The tower as the map draws it while the layers are off: its icon at the map's size for the
-  // zoom, or nothing where the map hides it; with the layers on, the model.
+  // The tower as the map draws it while the layers are off and the view looks straight down: its
+  // icon at the map's size for the zoom, or nothing where the map hides it; tilted, or with the
+  // layers on, the model.
   placeTowerIcon() {
     if (!this.towerIcon) return;
-    const map = !this.layersShown;
+    const map = !this.layersShown && this.currentView().polar < FLAT;
     const scale = map && this.zoomOf ? towerScale(this.zoomOf(this.metresPerPixel())) : null;
     this.tower.visible = !map;
     this.towerIcon.visible = scale != null;
@@ -606,16 +639,30 @@ export class SiteScene {
     this.tower.scale.setScalar(symbolScale(TOWER_HEIGHT, distance, FOV, viewport, TOWER_MIN_PIXELS));
   }
 
-  // The dots keep the 2D markers' size on screen, each resting on the ground.
+  // The dots, and the markers on the layers, keep the 2D markers' size on screen, each resting on
+  // the ground or its layer.
   scaleDots() {
     const viewport = this.container.clientHeight || 1;
-    for (const dot of this.dots ?? []) {
-      const distance = this.camera.position.distanceTo(dot.position);
+    const world = new THREE.Vector3();
+    const scaleAt = object => {
+      const distance = this.camera.position.distanceTo(object.getWorldPosition(world));
       // The viewport's half height spans distance · tan(fov / 2) at the dot.
       const pixels = (DOT_RADIUS * viewport) / (2 * distance * Math.tan((FOV * Math.PI) / 360));
-      const scale = DOT_PIXELS / pixels;
+      return DOT_PIXELS / pixels;
+    };
+    for (const dot of this.dots ?? []) {
+      const scale = scaleAt(dot);
       dot.scale.setScalar(scale);
       dot.position.y = dot.userData.ground + DOT_RADIUS * EDGE_SCALE * scale;
+    }
+    if (!this.layersShown) return;
+    for (const { beads } of this.probeParts ?? []) {
+      for (const bead of beads) {
+        if (!bead.visible) continue;
+        const scale = scaleAt(bead);
+        bead.scale.setScalar(scale);
+        bead.position.y = bead.userData.base + DOT_RADIUS * EDGE_SCALE * scale;
+      }
     }
   }
 
@@ -631,9 +678,12 @@ export class SiteScene {
       return v.z > 1 ? null : [(v.x + 1) * width / 2, (1 - v.y) * height / 2];
     };
     let best = null;
-    for (const dot of this.dots ?? []) {
+    const world = new THREE.Vector3();
+    const markers = [...(this.dots ?? []), ...(this.layersShown ? (this.probeParts ?? []).flatMap(p => p.beads) : [])];
+    for (const dot of markers) {
       if (!dot.visible) continue;
-      const at = screen(dot.position);
+      if (this.cutActive && this.plane.distanceToPoint(dot.getWorldPosition(world)) < 0) continue;
+      const at = screen(dot.getWorldPosition(world));
       if (!at) continue;
       const gap = Math.hypot(at[0] - px, at[1] - py) - MARKER_OUTER_PIXELS;
       if (gap <= HOVER_PIXELS && (!best || gap < best.gap)) best = { gap, hit: dot.userData, anchor: [at[0], at[1] - MARKER_OUTER_PIXELS + 1.5] };
@@ -690,7 +740,8 @@ export class SiteScene {
     for (const mesh of [this.surface, this.blockAround, this.around]) {
       const material = mesh?.material;
       if (!material?.map) continue;
-      const level = mesh === this.surface ? 1 : this.shade;
+      // The surroundings dim as the view tilts only behind the layers; without them they keep the map's light.
+      const level = mesh === this.surface || map ? 1 : this.shade;
       if (material.emissiveMap !== material.map) {
         material.emissiveMap = material.map;
         material.needsUpdate = true;
@@ -846,9 +897,11 @@ export class SiteScene {
    * value functions they were painted from, `colour` value → [r, g, b], and `probes` the
    * positions with readings, [{ name, x, y, values }].
    */
-  setRasters({ rasters, grid, fields, colour, probes }) {
+  setRasters({ rasters, grid, fields, colour, probes, slices }) {
     this.fields = fields;
     this.colour = colour;
+    const keys = layers => layers.map(l => `${l.key}:${l.depth}`).join('|');
+    if (keys(slices) !== keys(this.slices)) this.buildSlices(slices);
     this.slices.forEach((slice, k) => {
       slice.material.map?.dispose();
       slice.material.map = rowsTexture(rasters[k], grid.width, grid.height, true);
@@ -872,31 +925,34 @@ export class SiteScene {
     this.invalidate();
   }
 
+  // Each position with the layers on: the map's marker on every layer, coloured by its value there,
+  // none where it has no value, joined by a thin rod from the shallowest layer to the deepest.
   buildProbes(probes) {
+    const shared = new Set([this.probeRodMaterial, this.probeEdge]);
     for (const child of [...this.probes.children]) {
       this.probes.remove(child);
-      child.traverse(o => o.isMesh && o.material !== this.probeRodMaterial && o.material.dispose());
+      child.traverse(o => o.isMesh && !shared.has(o.material) && o.material.dispose());
     }
     this.probeRodMaterial ??= this.track(new THREE.MeshLambertMaterial({ color: theme.probe }));
     this.probeRod ??= new THREE.CylinderGeometry(0.35, 0.35, 1, 10);
-    this.probeBead ??= new THREE.SphereGeometry(1.7, 16, 12);
+    this.probeEdge ??= this.track(new THREE.MeshBasicMaterial({ color: theme.markerEdge, side: THREE.BackSide }));
     this.probeParts = probes.map(probe => {
       const group = new THREE.Group();
       group.position.set(probe.x, this.terrain.heightAt(probe.x, probe.y), -probe.y);
       const rod = new THREE.Mesh(this.probeRod, this.probeRodMaterial);
-      const head = new THREE.Mesh(this.probeBead, this.probeRodMaterial);
-      head.position.y = PROBE_TOP;
-      head.scale.setScalar(0.8);
-      head.userData = { kind: 'position', name: probe.name };
-      const beads = DEPTHS.map((depth, k) => {
+      const beads = this.slices.map(({ depth, key }, k) => {
         const value = probe.values[k];
-        const material = new THREE.MeshLambertMaterial({ color: channels(Number.isFinite(value) && this.colour(value)) });
+        // Unlit, so a marker shows its legend colour as the map's does.
+        const material = new THREE.MeshBasicMaterial({ color: channels(Number.isFinite(value) && this.colour(value)) });
         material.clippingPlanes = this.cutActive ? [this.plane] : [];
-        const bead = new THREE.Mesh(this.probeBead, material);
-        bead.userData = { kind: 'probe', name: probe.name, depth, value };
+        const bead = new THREE.Mesh(this.dotGeometry, material);
+        const border = new THREE.Mesh(this.dotGeometry, this.probeEdge);
+        border.scale.setScalar(EDGE_SCALE);
+        bead.add(border);
+        bead.userData = { kind: 'probe', name: probe.name, depth, key, value, valued: Number.isFinite(value), base: 0 };
         return bead;
       });
-      group.add(rod, head, ...beads);
+      group.add(rod, ...beads);
       this.probes.add(group);
       return { rod, beads };
     });
@@ -968,19 +1024,24 @@ export class SiteScene {
     const { spacing } = this;
     // Flat, the deeper slices would lie in the top one, so only the top one shows until the view tilts.
     const shown = spacing > 0.3;
-    const showing = depth => this.layersShown && (depth === DEPTHS[0] || shown);
+    const top = this.slices[0]?.depth;
+    const showing = depth => this.layersShown && (depth === top || shown);
     for (const slice of this.slices) {
-      slice.group.position.y = SURFACE_LIFT - drop(spacing, slice.depth);
+      slice.group.position.y = SURFACE_LIFT - this.dropOf(spacing, slice.depth);
       slice.group.visible = showing(slice.depth);
       slice.label.visible = slice.group.visible;
     }
-    const bottom = -drop(spacing, DEPTHS[DEPTHS.length - 1]) - SLICE_SLAB;
+    const bottom = -this.dropOf(spacing, this.slices.at(-1)?.depth ?? 0) - SLICE_SLAB;
     for (const { rod, beads } of this.probeParts ?? []) {
-      rod.scale.y = PROBE_TOP - Math.min(bottom, -1);
-      rod.position.y = (PROBE_TOP + Math.min(bottom, -1)) / 2;
+      const shownBeads = beads.filter((_, k) => showing(this.slices[k].depth));
+      const length = -bottom - SLICE_SLAB;
+      rod.visible = shownBeads.length > 1 && length > 0.05;
+      rod.scale.y = Math.max(length, 0.01);
+      rod.position.y = SURFACE_LIFT - length / 2;
       beads.forEach((bead, k) => {
-        bead.position.y = SURFACE_LIFT - drop(spacing, DEPTHS[k]);
-        bead.visible = showing(DEPTHS[k]);
+        bead.userData.base = SURFACE_LIFT - this.dropOf(spacing, this.slices[k].depth);
+        bead.position.y = bead.userData.base;
+        bead.visible = bead.userData.valued && showing(this.slices[k].depth);
       });
     }
     if (this.curtain) this.layoutCurtain();
@@ -1329,7 +1390,7 @@ export class SiteScene {
       return mesh;
     };
     const soil = strip(s => !s.inside, () => SOIL, () => SOIL_DEEP);
-    const bands = DEPTHS.map((depth, k) => {
+    const bands = this.slices.map(({ depth }, k) => {
       const colourOf = s => channels(Number.isFinite(s.values[k]) && this.colour(s.values[k]));
       return { depth, mesh: strip(s => s.inside, colourOf, s => colourOf(s).multiplyScalar(0.7)) };
     });
@@ -1355,8 +1416,8 @@ export class SiteScene {
     };
     place(soil, 0, GROUND_SLAB);
     for (const { depth, mesh } of bands) {
-      place(mesh, drop(spacing, depth) - SURFACE_LIFT, SLICE_SLAB);
-      mesh.visible = depth === DEPTHS[0] || shown;
+      place(mesh, this.dropOf(spacing, depth) - SURFACE_LIFT, SLICE_SLAB);
+      mesh.visible = depth === this.slices[0]?.depth || shown;
     }
   }
 
@@ -1375,7 +1436,7 @@ export class SiteScene {
   /** The oblique view of the polygon and its slices at the chosen spacing. */
   obliqueView() {
     const top = this.terrain.high;
-    const bottom = this.terrain.low - drop(this.chosenSpacing, DEPTHS[DEPTHS.length - 1]);
+    const bottom = this.terrain.low - this.dropOf(this.chosenSpacing, this.slices.at(-1)?.depth ?? 0);
     const vertical = (FOV * Math.PI) / 180;
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
     const radius = Math.hypot(this.reach, (top - bottom) / 2) / Math.sin(Math.min(vertical, horizontal) / 2);
@@ -1482,19 +1543,20 @@ export class SiteScene {
   }
 
   /**
-   * Turns the 3D layers on or off. On, the view flies to the oblique view and tilts with the zoom
-   * and by hand; off, it flies to the flat view and nothing tilts it, whatever the zoom.
+   * Turns the 3D layers on or off; the view tilts by hand either way. On, a flat view flies to the
+   * oblique view so the slices show, and the tilt follows the zoom; off, the view stays where it is
+   * and only a hand tilts it.
    */
   setLayers(on) {
     this.layers = on;
     this.manual = false;
-    this.controls.maxPolarAngle = on ? maxTilt(this.currentView().radius) : FLAT_POLAR;
-    this.flyTo(on ? { ...this.obliqueView(), azimuth: this.currentView().azimuth } : this.flatView(), null);
+    this.controls.maxPolarAngle = maxTilt(this.currentView().radius);
+    if (on && this.currentView().polar < FLAT) this.flyTo({ ...this.obliqueView(), azimuth: this.currentView().azimuth }, null);
   }
 
-  /** The tilt limit for a distance: the oblique limit with layers on, flat with them off. */
+  /** The most the view tilts at a distance, by hand or with the zoom, layers on or off. */
   tiltLimit(distance) {
-    return this.layers ? maxTilt(distance) : FLAT_POLAR;
+    return maxTilt(distance);
   }
 
   /** Flies back to the opening view of the site, turned north up; the tilt follows the zoom again. */
@@ -1597,8 +1659,9 @@ export class SiteScene {
     this.scaleTower();
     this.scaleDots();
     this.placeTowerIcon();
-    const groundScale = this.metresPerPixel();
-    if (this.groundScale == null || Math.abs(groundScale / this.groundScale - 1) > 0.002) {
+    // A scale holds only looking straight down; tilted, the ground's scale changes across the view, so none is given.
+    const groundScale = this.currentView().polar < FLAT ? this.metresPerPixel() : null;
+    if (groundScale == null ? this.groundScale != null : this.groundScale == null || Math.abs(groundScale / this.groundScale - 1) > 0.002) {
       this.groundScale = groundScale;
       this.onGroundScale?.(groundScale);
     }
@@ -1621,17 +1684,13 @@ export class SiteScene {
 
   pick(ndc) {
     const near = this.pickNear(ndc);
-    if (near) {
-      const { kind, name, anchor } = near;
-      return { kind, name, anchor };
-    }
+    if (near) return near;
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, this.camera);
     const targets = [
       ...this.dots,
       ...(this.tower ? [this.tower] : []),
       ...(this.layersShown ? (this.probeParts ?? []).flatMap(p => p.beads) : []),
-      ...(this.layersShown ? this.probes.children.map(g => g.children[1]) : []),
       this.surface,
       ...this.slices.filter(s => s.group.visible).map(s => s.mesh),
     ].filter(o => o.visible);
@@ -1648,8 +1707,8 @@ export class SiteScene {
         // shows, or nothing.
         if (kind === 'ground' && !this.layersShown) return this.groundValue ? { kind: 'field', value: this.groundValue(e, n) } : null;
         if (kind === 'ground') return { kind, elevation: this.terrain.base + this.terrain.heightAt(e, n) };
-        const depth = hit.object.userData.depth;
-        return { kind, depth, value: this.fields[DEPTHS.indexOf(depth)]?.(e, n) };
+        const { depth, key, label, index } = hit.object.userData;
+        return { kind, depth, key, label, value: this.fields[index]?.(e, n) };
       }
       return hit.object.userData;
     }

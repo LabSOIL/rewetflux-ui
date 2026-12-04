@@ -6,17 +6,20 @@ Related to the [Sensormap](https://github.com/LabSOIL/sensormap-ui) project, pro
 ## 3D view
 
 The site opens in 3D where the browser draws WebGL2: straight down over the map's opening
-framing, with the layers flat until you tilt. `?view=2d` opens the 2D map instead. Pressing 3D
-layers in the rail opens the 3D view from the map, which flies up to its oblique view: the
-ground from swissALTI3D, draped with the chosen basemap, about 2.6 km of surroundings, and the
-soil moisture layers at the depths the data holds it, 15 and 60 cm, the shallowest on the ground
-and the deeper one a step below.
-Pressing it again returns to the map at the same place. The controls
+framing, the ground from swissALTI3D draped with the chosen basemap and about 2.6 km of
+surroundings. `?view=2d` opens the 2D map instead. The view tilts and turns by hand at any time,
+to look at the ground around the site. The 3D layers button in the rail shows the chosen variable
+as layers: one per depth the data holds it at (moisture and temperature at 15 and 60 cm, redox at
+its four channels), the shallowest on the ground and each deeper one a step below, or for a gas
+flux one layer on the ground for the chamber setting shown, as the chambers measure at the surface.
+Each position keeps the map's marker, in its value's colour with a black border: on the ground with
+the layers off, and with them on, on every layer it has a value at, joined by a thin rod. From a flat view it tilts to the
+oblique view so they show, and turning them off leaves the view where it is. The controls
 follow other 3D maps: scroll zooms, drag moves, right-drag or Shift-drag turns and tilts, Shift
 with the arrows tilts and turns. The controls at the bottom right zoom; above them, Reset view
 turns the view north up with the site in frame. The 2D map is always north up, and there the
-same button recentres it on the site. Zooming in tilts the view and drops the deeper layers, until
-you tilt by hand. Picking a depth peels the layers above it away. The 3D view opens with a
+same button recentres it on the site. With the layers on, zooming in tilts the view and drops the
+deeper layers, until you tilt by hand. Picking a depth peels the layers above it away. The 3D view opens with a
 cross-section that cuts the landscape and the layers along a line, which the rail's Cross-section
 button, under 3D layers, turns off and on: its two
 move handles slide the cut nearer or further, and the turn handles at its ends turn it (Shift
@@ -25,20 +28,36 @@ switcher at the bottom left steps through the terrain, the topographic map and t
 in 2D and 3D alike. The site opens on the terrain: swisstopo's swissALTI3D shaded relief, darkened,
 around the site, and inside its outline the site's own elevation from the 0.5 m model at that
 resolution, coloured low to high on the project's topography palette and blended with a hillshade
-as the project's maps draw it (`src/data/elevation.webp`, written by `scripts/terrain.py`).
+as the project's maps draw it (`src/data/elevation.webp`, written by `scripts/terrain.py`). The
+site's elevation shows only while no variable is shown, as its colours would read as a variable's;
+with one, the site keeps the plain relief inside its outline, and points with no value are not drawn.
 
-The site shows seasonal summaries of the project's measurements: soil moisture and temperature at
-15 and 60 cm, and soil redox at the depths `src/data/site.json` gives its four channels. The variable
-menu offers only the variables the data holds values of, so CO₂ and CH₄ fluxes appear once their
-seasonal values are added to `src/data/site.json`.
+The site shows seasonal summaries of the project's measurements, one value per position, season
+and depth or chamber setting, in `src/data/site.json`: soil moisture and temperature at 15 and
+60 cm, soil redox at the depths given to its four channels, and CO₂ and CH₄ fluxes for covered and
+uncovered chambers. The seasons are three months each (winter December to February). Moisture and
+temperature are the project's own seasonal values; redox and the fluxes are the seasonal means of
+the raw measurements, each day's readings averaged first, the fluxes from a linear fit of the
+chamber's concentration over each run. The variable menu offers only the variables the data holds
+values of. Choosing a variable or an option that has no value in the season shown moves the
+timeline to the next season that has one.
 
-Soil moisture is the one variable the site interpolates, as the team maps it. Its layers, and the
-field the 2D map and the top-down scene draw under its points and read on hover, are interpolated
-from the seasonal values by the project's own mapping method
+Every variable is interpolated the same way, by the project's own mapping method
 (`src/utils/gaussianMap.js`): a 2 m Swiss LV95 grid inside the site outline, each value spread over
 the cells within 15 m of it by a Gaussian footprint (sigma 5 m, total weight 50), and the field the
-solution of a graph Laplacian over neighbouring cells, its edges reflective, plus those weights.
-Each map's colours span its own values.
+solution of a graph Laplacian over neighbouring cells, its edges reflective, plus those weights. The
+field stays within the values given, and a change of units or zero point changes only its legend.
+The 2D map and the top-down scene draw it under the points and read it on hover, and the 3D layers
+are drawn from it. Each map's colours span its own values; the 3D layers share one scale over their
+depths, so they compare.
+
+`scripts/fields.mjs` writes every map as the numbers it is drawn from, by the same code on the same
+data, so the maps can be checked outside the browser: one CSV per variable, season and option, with
+columns east, north (Swiss LV95, metres) and value, a row per node of the 2 m grid inside the outline.
+
+```bash
+node scripts/fields.mjs src/data/site.json fields/
+```
 
 `scripts/terrain.py` writes the height grids, `src/data/terrain.json` for the site and
 `src/data/surroundings.json` around it. It needs the GDAL command-line tools:
@@ -97,10 +116,8 @@ python3 -m venv .venv && .venv/bin/pip install -r scripts/flyover/requirements.t
 Firefox through Playwright (`e2e/`): panels do not overlap at 1430x830 and 1024x700 with each
 rail popup open, visible text meets WCAG AA against its composed background, no position marker
 opens under a panel at 1430x830, 1024x700 and 800x600, the Variable popup opens on hover and
-stays open across the gap to it and a brief stray of the pointer, the depth gauge sits inside the rail,
-each partner logo has a box, and the 3D view covers the map, keeps its panels apart with the
-cross-section on, opens and closes with the 3D layers toggle, opens with its cross-section on and
-turns it off from the rail, moves and turns it by its handles, and the site opens on the terrain 2D map. Map tiles are answered with a flat `#e8e8e8` tile, so the tests need
+stays open across the gap to it and a brief stray of the pointer, and the depth gauge sits inside
+the rail. Map tiles are answered with a flat `#e8e8e8` tile, so the tests need
 no network. The selectors are named once, in `e2e/selectors.js`.
 
 Install the browser once, then build and run:

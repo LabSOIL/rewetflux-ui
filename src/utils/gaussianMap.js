@@ -1,5 +1,5 @@
-import { insideRing } from '../components/site3d/geo';
-import { toLV95 } from './lv95';
+import { insideRing } from '../components/site3d/geo.js';
+import { toLV95 } from './lv95.js';
 
 /*
  * The spatial interpolation of the site's values, as the project maps them: the point values of a

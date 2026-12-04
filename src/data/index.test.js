@@ -142,11 +142,43 @@ describe('redox depths', () => {
 });
 
 describe('sliced variable', () => {
-  it('is moisture, the one variable interpolated, at the depths the built-in data holds it, shallowest first', async () => {
+  it('is moisture, at the depths the built-in data holds it, shallowest first; every variable held is interpolated', async () => {
     const { SLICE_VARIABLE, SLICE_DEPTHS, isInterpolated } = await import('./index');
     expect(SLICE_VARIABLE).toBe('moisture');
-    expect(['co2', 'ch4', 'redox', 'temperature', 'moisture'].filter(isInterpolated)).toEqual(['moisture']);
-    const held = [...new Set(site.values.filter(v => v.variable === 'moisture').map(v => Number(v.option)))];
-    expect(SLICE_DEPTHS).toEqual(held.sort((a, b) => a - b));
+    const held = new Set(site.values.map(v => v.variable));
+    expect(['co2', 'ch4', 'redox', 'temperature', 'moisture', 'h2o'].filter(isInterpolated)).toEqual(
+      ['co2', 'ch4', 'redox', 'temperature', 'moisture'].filter(v => held.has(v)),
+    );
+    const depths = [...new Set(site.values.filter(v => v.variable === 'moisture').map(v => Number(v.option)))];
+    expect(SLICE_DEPTHS).toEqual(depths.sort((a, b) => a - b));
+  });
+});
+
+describe('sliceLayers', () => {
+  // An invented orchard: soil probes at depths, a canopy reading by its sheltered or open setting.
+  const orchard = createDataSource({
+    name: 'Orchard',
+    outline: { type: 'Polygon', coordinates: [[[7.5, 46.5], [7.501, 46.5], [7.5, 46.501], [7.5, 46.5]]] },
+    locations: [{ name: 'Row 1', lon: 7.5002, lat: 46.5002, variables: ['redox', 'co2'] }],
+    values: [
+      { location: 'Row 1', variable: 'redox', season: 'spring', option: 30, value: 12 },
+      { location: 'Row 1', variable: 'redox', season: 'spring', option: 10, value: 40 },
+      { location: 'Row 1', variable: 'co2', season: 'spring', option: 'sheltered', value: 1.5 },
+      { location: 'Row 1', variable: 'co2', season: 'spring', option: 'open', value: 2.5 },
+    ],
+  });
+
+  it('gives a variable held at depths a layer per depth, shallowest first, keyed by the depth', async () => {
+    const { sliceLayers } = await import('./index');
+    expect(sliceLayers('redox', 30, orchard)).toEqual([
+      { key: 10, depth: 10, label: '10 cm' },
+      { key: 30, depth: 30, label: '30 cm' },
+    ]);
+  });
+
+  it('gives a variable held by setting one layer at the ground, for the setting shown', async () => {
+    const { sliceLayers } = await import('./index');
+    expect(sliceLayers('co2', 'open', orchard)).toEqual([{ key: 'open', depth: 0, label: 'open' }]);
+    expect(sliceLayers('h2o', null, orchard)).toEqual([]);
   });
 });

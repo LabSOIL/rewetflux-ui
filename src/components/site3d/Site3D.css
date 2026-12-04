@@ -208,8 +208,6 @@
 .site3d-map-tooltip {
     z-index: 3;
     transform: translate(-50%, -100%);
-    /* Leaflet's default tooltip opacity. */
-    opacity: 0.9;
 }
 
 /* With the layers off the scene stands in for the map: its translucent basemap over the map's underlay. */

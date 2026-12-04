@@ -232,3 +232,32 @@
 .map-view .leaflet-container {
     background: var(--map-underlay);
 }
+
+/* Every hover label on the map, in 2D and in the 3D view, in the panels' look, as the 3D view
+   labels its slices. Leaflet sets its tooltips' opacity inline; these are drawn opaque, as that one. */
+.leaflet-tooltip {
+    padding: 4px 8px;
+    border: none;
+    border-radius: var(--radius-small);
+    background: var(--panel);
+    box-shadow: var(--shadow-panel);
+    color: var(--text-strong);
+    font-size: var(--font-size);
+    opacity: 1 !important;
+}
+
+.leaflet-tooltip-top::before {
+    border-top-color: var(--panel);
+}
+
+.leaflet-tooltip-bottom::before {
+    border-bottom-color: var(--panel);
+}
+
+.leaflet-tooltip-left::before {
+    border-left-color: var(--panel);
+}
+
+.leaflet-tooltip-right::before {
+    border-right-color: var(--panel);
+}

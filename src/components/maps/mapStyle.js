@@ -21,35 +21,25 @@ export const areaPathOptions = colour => ({
 });
 
 /**
- * A sensor marker's radius and ring in pixels: its value's colour inside a white ring, and a thin
- * dark edge outside the ring, so it reads over the basemap and over a field of the same colours.
+ * A sensor marker's radius and border in pixels: its value's colour on the legend inside a black
+ * border, as the project's maps draw their points.
  */
 export const MARKER_RADIUS = 8;
-export const MARKER_STROKE_PIXELS = 3;
-export const MARKER_EDGE_PIXELS = 1.5;
+export const MARKER_STROKE_PIXELS = 2;
 
-/** The marker's outer radius on screen: its radius, half its ring and its edge. */
-export const MARKER_OUTER_PIXELS = MARKER_RADIUS + MARKER_STROKE_PIXELS / 2 + MARKER_EDGE_PIXELS;
+/** The marker's outer radius on screen, its radius plus half its border. */
+export const MARKER_OUTER_PIXELS = MARKER_RADIUS + MARKER_STROKE_PIXELS / 2;
 
-/** The radius of a marker's coloured fill inside its ring, in pixels. */
+/** The radius of a marker's coloured fill inside its border, in pixels. */
 export const MARKER_FILL_PIXELS = MARKER_RADIUS - MARKER_STROKE_PIXELS / 2;
 
-/** A sensor marker's path options on the 2D map: its value's colour in the white ring. */
+/** A sensor marker's path options on the 2D map: its value's colour in the black border. */
 export const markerPathOptions = colour => ({
-  color: theme.markerRing,
+  color: theme.markerEdge,
   weight: MARKER_STROKE_PIXELS,
   opacity: 1,
   fillColor: colour,
   fillOpacity: 1,
-});
-
-/** The path options of the dark edge drawn under a marker, a stroke just outside its ring. */
-export const markerEdgeOptions = () => ({
-  color: theme.markerEdge,
-  weight: MARKER_STROKE_PIXELS + 2 * MARKER_EDGE_PIXELS,
-  opacity: 0.8,
-  fill: false,
-  interactive: false,
 });
 
 /** How far above a marker's centre its hover label sits, in pixels. */

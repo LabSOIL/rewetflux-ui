@@ -14,6 +14,7 @@ import {
   PROFILE_TYPE_FOR_DATA,
   VARIABLE_FOR_LAYER,
   positionColour,
+  fieldText,
   valueText as valueTextOf,
   variableLegend,
 } from '../../utils/colourMap';
@@ -21,7 +22,7 @@ import { getSeasonalAt, isInterpolated } from '../../data';
 import { flyToClearOfPanels } from './siteOpeningView';
 import { fieldImage } from './fieldImage';
 import FieldHover from './FieldHover';
-import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerEdgeOptions, markerPathOptions } from './mapStyle';
+import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerPathOptions } from './mapStyle';
 
 export function CatchmentLayers({
   areas,
@@ -90,11 +91,10 @@ export function CatchmentLayers({
     return variableLegend(dataOption, { values, redoxMin, redoxMax });
   }, [areas, activeAreaId, dataOption, depth, season, redoxMin, redoxMax]);
 
-  const getColor = v => (legend && positionColour(legend, v)) || defaultColour;
 
   // The field's value under the pointer, named as the 3D view names a slice's.
   const fieldLabel = useMemo(
-    () => value => `${depth} cm: ${valueTextOf(dataOption, value, depth)} (interpolated)`,
+    () => value => fieldText(dataOption, value, depth),
     [dataOption, depth],
   );
   // The [lat, lng] of the active area's points, drawn over its field, which keep their own tooltips.
@@ -163,13 +163,12 @@ export function CatchmentLayers({
                   const value = getSeasonalAt(sensor.id, VARIABLE_FOR_LAYER[dataOption], depth, season);
                   // No marker where the season and depth shown hold no value, as the project's maps draw none.
                   if (value == null) return null;
-                  const clr = getColor(value);
+                  const clr = (legend && positionColour(legend, value)) || defaultColour;
                   const valueText = valueTextOf(dataOption, value, depth);
 
                   return (
-                    <React.Fragment key={sensor.id}>
-                    <CircleMarker center={[lat, lon]} pathOptions={markerEdgeOptions()} radius={MARKER_RADIUS} />
                     <CircleMarker
+                      key={sensor.id}
                       center={[lat, lon]}
                       pathOptions={markerPathOptions(clr)}
                       radius={MARKER_RADIUS}
@@ -181,7 +180,6 @@ export function CatchmentLayers({
                         {valueText}
                       </Tooltip>
                     </CircleMarker>
-                    </React.Fragment>
                   );
                 })
             }

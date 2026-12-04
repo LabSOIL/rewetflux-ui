@@ -12,7 +12,6 @@ import { useSelection } from '../contexts/SelectionContext';
 import { useView } from '../contexts/ViewContext';
 import { theme } from '../theme';
 import { VARIABLES } from '../utils/selection';
-import { SLICE_VARIABLE } from '../data';
 import { hasSeasonBar } from './BottomBar';
 import { useHoverPopup } from '../utils/hoverPopup';
 
@@ -37,11 +36,8 @@ export default function SidePanel() {
     setActivePanel(activePanel === panel ? null : panel);
   };
   const close = () => setActivePanel(null);
-  // The 3D layers show the sliced variable, so choosing another variable turns them off.
-  const chooseVariable = key => {
-    if (key !== SLICE_VARIABLE) view?.setLayers(false);
-    selectVariable(key);
-  };
+  // The 3D layers follow the variable chosen: its depths, or one layer at the ground.
+  const chooseVariable = key => selectVariable(key);
 
   return (
     <div className="side-panel">
@@ -59,7 +55,7 @@ export default function SidePanel() {
             <span className="current-selection">{variableLabel}</span>
           </div>
         </button>
-        {view && variable === SLICE_VARIABLE && (
+        {view && variable != null && (
           <button onClick={view.toggleLayers} className={layers3D ? 'active' : ''} aria-pressed={layers3D}>
             <div className="button-content">
               <ViewInArOutlinedIcon />

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEPTHS,
   colourLookup,
   crossSection,
   hexChannels,
@@ -101,6 +100,8 @@ describe('colourLookup', () => {
 });
 
 describe('crossSection', () => {
+  // Three invented layers.
+  const DEPTHS = [10, 20, 40];
   const fields = DEPTHS.map((depth, k) => (x, y) => x + y + k);
   const samples = crossSection({
     from: [-33, 0],

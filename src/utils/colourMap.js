@@ -100,6 +100,22 @@ export function legendLabel(value, minVal, maxVal) {
   return Number(value).toFixed(decimals);
 }
 
+/**
+ * A value with its depth or chamber setting: a soil logger's depth before its value, which names no
+ * depth itself; null where there is no value.
+ */
+export function readingText(variable, value, option) {
+  if (!Number.isFinite(value)) return null;
+  const depth = variable === 'Temperature' || variable === 'Moisture' ? `${option} cm: ` : '';
+  return `${depth}${valueText(variable, value, option)}`;
+}
+
+/** An interpolated value as the hover over a field names it; null where the field has no value. */
+export function fieldText(variable, value, option) {
+  const text = readingText(variable, value, option);
+  return text && `${text} (interpolated)`;
+}
+
 /** The hex colour of a value on a legend, or null when there is no value. */
 export function positionColour(legend, value) {
   if (value == null || !isFinite(value)) return null;

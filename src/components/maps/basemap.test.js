@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, MAX_ZOOM, SITE_ELEVATION, thumbnailTiles, tileOptions } from './basemap';
+import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, MAX_ZOOM, SITE_ELEVATION, baseLayers, thumbnailTiles, tileOptions, washesSite } from './basemap';
 
 describe('basemap layers', () => {
   it('lists the terrain, topo and aerial swisstopo base layers', () => {
@@ -21,6 +21,23 @@ describe('basemap layers', () => {
     expect(south).toBeLessThan(north);
     expect(west).toBeLessThan(east);
     expect(SITE_ELEVATION.min).toBeLessThan(SITE_ELEVATION.max);
+  });
+});
+
+describe('base layers drawn', () => {
+  it("draws the site's elevation only while no variable is shown, so its colours never read as a variable's", () => {
+    expect(baseLayers('terrain', false)[0].site).toBe(SITE_ELEVATION);
+    expect(baseLayers('terrain', true)[0].site).toBeNull();
+    expect(baseLayers('terrain', true)[0].url).toBe(baseLayers('terrain', false)[0].url);
+    expect(baseLayers('aerial', false).map(layer => layer.id)).toEqual(['aerial']);
+  });
+
+  it('tints the site over the topo and aerial bases, and not over the terrain, whose relief draws its ground', () => {
+    expect(BASEMAP_LAYERS.map(layer => [layer.id, washesSite(layer.id)])).toEqual([
+      ['terrain', false],
+      ['topo', true],
+      ['aerial', true],
+    ]);
   });
 });
 

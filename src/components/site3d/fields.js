@@ -1,9 +1,5 @@
-import { SLICE_DEPTHS } from '../../data';
 import { siteField } from '../../utils/gaussianMap';
 import { insideRing } from './geo';
-
-/** The depths in cm the slices are drawn at, shallowest first: those the data holds the sliced variable at. */
-export const DEPTHS = SLICE_DEPTHS;
 
 /**
  * The field at one depth, by the project's own interpolation (utils/gaussianMap) through the probes'

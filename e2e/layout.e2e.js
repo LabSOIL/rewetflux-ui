@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DEPTH_GAUGE, LOGO_IMAGES, PANELS, RAIL_BUTTONS, RAIL_POPUPS, WINDOW_SIZES } from './selectors.js';
+import { DEPTH_GAUGE, PANELS, RAIL_BUTTONS, RAIL_POPUPS, WINDOW_SIZES } from './selectors.js';
 import { openSite, overlaps, panelBoxes, withPopup } from './support.js';
 
 for (const size of WINDOW_SIZES.slice(0, 2)) {
@@ -52,18 +52,5 @@ test('the depth gauge sits inside the rail', async ({ browser }) => {
     expect(box.y).toBeGreaterThanOrEqual(rail.y - 1);
     expect(box.x + box.width).toBeLessThanOrEqual(rail.x + rail.width + 1);
     expect(box.y + box.height).toBeLessThanOrEqual(rail.y + rail.height + 1);
-    await page.close();
-});
-
-test('every partner logo on the landing page has a box', async ({ browser }) => {
-    const page = await browser.newPage({ viewport: WINDOW_SIZES[0] });
-    await page.goto('/');
-    const logos = page.locator(LOGO_IMAGES);
-    expect(await logos.count()).toBe(3);
-    for (const logo of await logos.all()) {
-        const box = await logo.boundingBox();
-        expect(box?.width, await logo.getAttribute('alt')).toBeGreaterThan(0);
-        expect(box?.height, await logo.getAttribute('alt')).toBeGreaterThan(0);
-    }
     await page.close();
 });

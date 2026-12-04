@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { FONT, FONT_SIZE, theme } from '../../theme';
-import { DEPTHS, hexChannels } from './fields';
+import { hexChannels } from './fields';
 
 const WIDTH = 440;
 const HEIGHT = 170;
@@ -11,7 +11,8 @@ const SOIL_BAND = 2;
 // The drawn height in px of each depth's band.
 const BAND = 4;
 
-function draw(canvas, samples, colour, base) {
+function draw(canvas, samples, colour, base, layers) {
+  const depths = layers.map(l => l.depth);
   const ratio = window.devicePixelRatio || 1;
   canvas.width = WIDTH * ratio;
   canvas.height = HEIGHT * ratio;
@@ -29,9 +30,11 @@ function draw(canvas, samples, colour, base) {
   const perMetre = (plotHeight - COLUMN - 4) / Math.max(1, high - low);
   const x = distance => MARGIN.left + (distance / length) * plotWidth;
   const y = ground => MARGIN.top + (high - ground) * perMetre;
-  const deepest = DEPTHS[DEPTHS.length - 1];
-  // A depth's band centre under the ground line: the shallowest band lies on the ground, the deepest ends the column.
-  const below = depth => BAND / 2 + ((depth - DEPTHS[0]) / (deepest - DEPTHS[0])) * (COLUMN - BAND);
+  const deepest = depths[depths.length - 1];
+  const span = deepest - depths[0];
+  // A depth's band centre under the ground line: the shallowest band lies on the ground, the deepest
+  // ends the column; a single layer lies on the ground.
+  const below = depth => BAND / 2 + (span > 0 ? ((depth - depths[0]) / span) * (COLUMN - BAND) : 0);
 
   // Under each pixel column, from the nearest sample: a soil band under the ground and, inside the
   // polygon, a thin band at each depth in that depth's colour, the gaps between them left open.
@@ -51,7 +54,7 @@ function draw(canvas, samples, colour, base) {
       paint(px, top, Math.round(SOIL_BAND * ratio), soil);
       continue;
     }
-    DEPTHS.forEach((depth, k) => {
+    depths.forEach((depth, k) => {
       const centre = top + Math.round(below(depth) * ratio);
       paint(px, centre - Math.floor(band / 2), band, Number.isFinite(s.values[k]) ? colour(s.values[k]) : missing);
     });
@@ -87,26 +90,31 @@ function draw(canvas, samples, colour, base) {
   context.lineTo(keyX, keyTop + COLUMN);
   context.textAlign = 'left';
   context.textBaseline = 'middle';
-  for (const depth of DEPTHS) {
+  for (const depth of depths) {
     const ty = keyTop + below(depth);
     context.moveTo(keyX, ty);
     context.lineTo(keyX + 4, ty);
   }
   context.stroke();
-  context.fillText(`${DEPTHS[0]}`, keyX + 7, keyTop + below(DEPTHS[0]));
-  context.fillText(`${deepest} cm`, keyX + 7, keyTop + below(deepest));
+  if (span > 0) {
+    context.fillText(`${depths[0]}`, keyX + 7, keyTop + below(depths[0]));
+    context.fillText(layers[layers.length - 1].label, keyX + 7, keyTop + below(deepest));
+  } else context.fillText(layers[0].label, keyX + 7, keyTop + below(deepest));
   // The column is drawn COLUMN px deep for the deepest slice; the ground at `perMetre` px per m.
-  return Math.round(COLUMN / (deepest / 100) / perMetre);
+  return deepest > 0 ? Math.round(COLUMN / (deepest / 100) / perMetre) : null;
 }
 
-/** The cross-section as a profile: the ground line along the cut and a band per depth under it. */
-export default function ProfilePanel({ samples, colour, base }) {
+/**
+ * The cross-section as a profile: the ground line along the cut and a band per layer under it,
+ * `layers` the variable's slices, `[{ depth, label }]` shallowest first.
+ */
+export default function ProfilePanel({ samples, colour, base, layers }) {
   const canvas = useRef(null);
   const exaggeration = useRef(null);
   useEffect(() => {
-    const factor = draw(canvas.current, samples, colour, base);
+    const factor = draw(canvas.current, samples, colour, base, layers);
     if (exaggeration.current) exaggeration.current.textContent = factor ? `soil column ×${factor}` : '';
-  }, [samples, colour, base]);
+  }, [samples, colour, base, layers]);
   return (
     <div className="site3d-profile" role="img" aria-label="Cross-section profile">
       <div className="site3d-profile-title">

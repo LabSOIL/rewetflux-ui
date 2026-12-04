@@ -1,3 +1,5 @@
+import { seasonWithData } from './seasons';
+
 // What the side panel offers: five variables, each with the option that qualifies it
 // (a depth in cm, or the chamber setting for a flux).
 
@@ -27,11 +29,16 @@ export function optionsFor(variable, optionsOf = () => []) {
   return { kind, values: [...new Set(depths)].sort((a, b) => a - b) };
 }
 
-/** Switches variable; the option stays when the new variable offers it, else it resets to the first. */
-export function selectVariable(selection, variable, optionsOf) {
+/**
+ * Switches variable; the option stays when the new variable offers it, else it resets to the first.
+ * Given `seasonsOf` (a variable's and option's seasons with values), a season with no value of the
+ * new variable moves to the next that has one, so the map is never left blank.
+ */
+export function selectVariable(selection, variable, optionsOf, seasonsOf) {
   const { values } = optionsFor(variable, optionsOf);
   const option = values.includes(selection.option) ? selection.option : (values[0] ?? null);
-  return { variable, option };
+  const season = seasonsOf ? seasonWithData(selection.season, seasonsOf(variable, option)) : selection.season;
+  return { variable, option, season };
 }
 
 /** The label of an option: a depth in cm, or the chamber setting capitalised. */
