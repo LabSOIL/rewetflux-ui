@@ -17,9 +17,9 @@ describe('seasons', () => {
     expect(REWETTING).toEqual({ from: [2025, 10, 15], to: [2025, 11, 15] });
   });
 
-  it('opens on the latest season with a value, or the last season without one', () => {
-    expect(openingSeason(['2025-autumn', '2026-spring'])).toBe('2026-spring');
-    expect(openingSeason([])).toBe('2026-winter');
+  it('opens on the earliest season with a value, or the first season without one', () => {
+    expect(openingSeason(['2026-spring', '2025-autumn'])).toBe('2025-autumn');
+    expect(openingSeason([])).toBe('2025-spring');
   });
 
   it('keeps a season with a value, else moves to the next later one with a value, else the latest earlier one', () => {

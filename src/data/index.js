@@ -104,6 +104,9 @@ export const REDOX_DEPTHS = source
   .map(Number)
   .sort((a, b) => a - b);
 
+/** The variable the site opens on: the CO₂ flux. */
+export const OPENING_VARIABLE = 'co2';
+
 /** The variable the 3D view draws as slices at its depths: soil moisture. */
 export const SLICE_VARIABLE = 'moisture';
 

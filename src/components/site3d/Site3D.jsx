@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SLICE_VARIABLE, getArea, getSeasonalAt, getSeasonalProfiles, getSeasonsWithData, isInterpolated, sliceLayers } from '../../data';
+import { OPENING_VARIABLE, getArea, getOptions, getSeasonalAt, getSeasonalProfiles, getSeasonsWithData, isInterpolated, sliceLayers } from '../../data';
 import { getSurroundings, getTerrain } from '../../data/terrain';
 import { useSelection } from '../../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView, zoomFor } from '../../contexts/ViewContext';
@@ -7,7 +7,7 @@ import { scaleBar } from '../maps/mapStyle';
 import { theme } from '../../theme';
 import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, fieldText, readingText, variableLegend } from '../../utils/colourMap';
 import { redoxRange } from '../../utils/redoxRange';
-import { openingSeason } from '../../utils/seasons';
+import { openingSelection } from '../../utils/selection';
 import { baseLayers, washesSite } from '../maps/basemap';
 import Legend from '../maps/Legend';
 import {
@@ -95,7 +95,7 @@ function siteModel() {
     sensors,
     centre,
     reach: Math.max(...ring.map(([e, n]) => Math.hypot(e - centre[0], n - centre[1]))),
-    openingSeason: openingSeason(getSeasonsWithData(SLICE_VARIABLE)),
+    opening: openingSelection(OPENING_VARIABLE, getOptions, getSeasonsWithData),
     surroundings: {
       terrain: around,
       grid: aroundGrid,
@@ -147,7 +147,8 @@ export function prepareSteps(baseId) {
     () => cachedCanvas(layers, cachedModel().surroundings.terrain.frame.mercatorBounds, SURROUNDINGS_ZOOM),
     () => {
       const model = cachedModel();
-      cachedRasters(model, SLICE_VARIABLE, model.openingSeason, null);
+      const { variable, season, option } = model.opening;
+      cachedRasters(model, variable, season, option);
     },
     () => {
       loadTower();

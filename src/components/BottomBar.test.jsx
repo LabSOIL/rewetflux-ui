@@ -74,9 +74,9 @@ describe('BottomBar', () => {
     expect(mark.style.width).toBe('');
   });
 
-  it('opens on the latest season with a value and names it for assistive technology', async () => {
+  it('opens on the earliest season with a value and names it for assistive technology', async () => {
     await render(temperature);
-    expect(thumb().getAttribute('aria-valuetext')).toBe('Spring 2026');
+    expect(thumb().getAttribute('aria-valuetext')).toBe('Winter 2025/26');
   });
 
   it('moves to the season picked', async () => {

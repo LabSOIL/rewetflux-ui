@@ -1,4 +1,4 @@
-import { seasonWithData } from './seasons';
+import { openingSeason, seasonWithData } from './seasons';
 
 // What the side panel offers: five variables, each with the option that qualifies it
 // (a depth in cm, or the chamber setting for a flux).
@@ -39,6 +39,15 @@ export function selectVariable(selection, variable, optionsOf, seasonsOf) {
   const option = values.includes(selection.option) ? selection.option : (values[0] ?? null);
   const season = seasonsOf ? seasonWithData(selection.season, seasonsOf(variable, option)) : selection.season;
   return { variable, option, season };
+}
+
+/**
+ * The selection the site opens on: `variable` at its first option, in the earliest season with a
+ * value of it there (`seasonsOf`, a variable's and option's seasons with values).
+ */
+export function openingSelection(variable, optionsOf, seasonsOf) {
+  const option = optionsFor(variable, optionsOf).values[0] ?? null;
+  return { variable, option, season: openingSeason(variable ? seasonsOf(variable, option) : []) };
 }
 
 /** The label of an option: a depth in cm, or the chamber setting capitalised. */

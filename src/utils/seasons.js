@@ -48,7 +48,7 @@ export function seasonWithData(season, withData = []) {
   return earlier?.key ?? season;
 }
 
-/** The season the map opens on: the latest of `withData` (keys of seasons with values), or the last season. */
+/** The season the map opens on: the earliest of `withData` (keys of seasons with values), or the first season. */
 export function openingSeason(withData = []) {
-  return [...SEASONS].reverse().find(({ key }) => withData.includes(key))?.key ?? SEASONS[SEASONS.length - 1].key;
+  return SEASONS.find(({ key }) => withData.includes(key))?.key ?? SEASONS[0].key;
 }

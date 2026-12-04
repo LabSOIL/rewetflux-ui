@@ -42,31 +42,31 @@ describe('App', () => {
     expect(container.querySelector('[data-section]')).toBeNull();
   });
 
-  it('renders a Variable button, a 3D layers button, a depth gauge for the moisture depths held, and an Info button', () => {
+  it('renders a Variable button on the CO₂ flux, a 3D layers button, the chamber settings and an Info button', () => {
     const rail = container.querySelector('.side-panel');
     const top = [...rail.querySelectorAll('.button-group.top button')];
-    expect(top.map(b => b.querySelector('.current-selection').textContent)).toEqual(['Moisture', 'Off']);
+    expect(top.map(b => b.querySelector('.current-selection').textContent)).toEqual(['CO₂ flux', 'Off']);
     expect(top[1].textContent).toContain('3D layers');
     expect(top[1].getAttribute('aria-pressed')).toBe('false');
-    const stops = [...rail.querySelectorAll('[aria-label="Depth below surface"] [role="radio"]')];
-    expect(stops.map(stop => stop.getAttribute('aria-label'))).toEqual(
-      getOptions('moisture').sort((a, b) => a - b).map(d => `${d} cm`),
-    );
+    const settings = [...rail.querySelectorAll('.setting-buttons button')];
+    expect(settings.map(b => [b.textContent, b.classList.contains('active')])).toEqual([['Uncovered', true], ['Covered', false]]);
     const bottom = [...rail.querySelectorAll('.button-group.bottom button')];
     expect(bottom.map(b => b.textContent)).toEqual(['Info']);
   });
 
-  // The season the map opens on, and the moisture depth it shows: from the built-in data.
-  const opening = openingSeason(getSeasonsWithData('moisture'));
+  // The season the map opens on, the earliest with an uncovered CO₂ flux: from the built-in data.
+  const opening = openingSeason(getSeasonsWithData('co2', 'uncovered'));
   const openingLabel = SEASONS.find(s => s.key === opening).label;
-  const loggers = getArea().sensors.filter(s => s.profile_type === 'tms');
-  const shallowest = getOptions('moisture').sort((a, b) => a - b)[0];
+  const chambers = getArea().sensors.filter(s => s.profile_type === 'chamber');
 
-  it('draws a marker only for each moisture location with a value in the season and depth shown', async () => {
-    const inOpening = loggers.filter(s => getSeasonalAt(s.id, 'moisture', shallowest, opening) != null);
+  it('opens on the earliest season of all', () => {
+    expect(opening).toBe(SEASONS[0].key);
+  });
+
+  it('draws a marker only for each chamber with an uncovered CO₂ flux in the season shown', async () => {
+    const inOpening = chambers.filter(s => getSeasonalAt(s.id, 'co2', 'uncovered', opening) != null);
     const markers = () => [...container.querySelectorAll('.leaflet-overlay-pane path[fill-opacity="1"]')];
     expect(inOpening.length).toBeGreaterThan(0);
-    expect(inOpening.length).toBeLessThan(loggers.length);
     await vi.waitFor(() => expect(markers()).toHaveLength(inOpening.length));
   });
 
@@ -100,11 +100,11 @@ describe('App', () => {
     await act(async () => railButton('Info').click());
   });
 
-  it('opens the bottom bar on the latest season with a moisture value and keeps it when the layer changes', async () => {
+  it('opens the bottom bar on the earliest season with a CO₂ flux and keeps it when the layer changes', async () => {
     const season = () => container.querySelector('.bottom-bar input[type="range"]').getAttribute('aria-valuetext').split(',')[0];
     expect(season()).toBe(openingLabel);
     await act(async () => railButton('Variable').click());
-    await act(async () => pickChip('Temperature'));
+    await act(async () => pickChip('CH₄ flux'));
     expect(season()).toBe(openingLabel);
   });
 

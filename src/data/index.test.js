@@ -146,6 +146,7 @@ describe('sliced variable', () => {
   it('is moisture, at the depths the built-in data holds it, shallowest first; every variable held is interpolated', async () => {
     const { SLICE_VARIABLE, SLICE_DEPTHS, isInterpolated } = await import('./index');
     expect(SLICE_VARIABLE).toBe('moisture');
+    expect((await import('./index')).OPENING_VARIABLE).toBe('co2');
     const held = new Set(site.values.map(v => v.variable));
     expect(['co2', 'ch4', 'redox', 'temperature', 'moisture', 'h2o'].filter(isInterpolated)).toEqual(
       ['co2', 'ch4', 'redox', 'temperature', 'moisture'].filter(v => held.has(v)),
