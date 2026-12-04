@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { legendLabel } from '../../utils/colourMap';
 
 const STEPS = 10;
 
 /** A colour scale with its title and its minimum, middle and maximum, which folds away behind a toggle. */
 export default function Legend({ title, colorScale, minVal, maxVal }) {
   const [isVisible, setIsVisible] = useState(true);
-  const mid = Math.round((minVal + maxVal) / 2);
-  const labels = [maxVal, mid === minVal || mid === maxVal ? '' : mid, minVal];
+  const label = value => legendLabel(value, minVal, maxVal);
+  const labels = [label(maxVal), label((minVal + maxVal) / 2), label(minVal)];
   const stops = colorScale.colors(STEPS).reverse().join(', ');
 
   return (

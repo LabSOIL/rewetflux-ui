@@ -9,6 +9,7 @@ import {
   readingRange,
   ringCoverage,
 } from './fields';
+import { siteField, siteGrid } from '../../utils/gaussianMap';
 
 const SQUARE = [[-20, -20], [20, -20], [20, 20], [-20, 20]];
 const PROBES = [
@@ -19,33 +20,34 @@ const PROBES = [
 const GRID = { width: 16, height: 16, halfWidth: 40, halfHeight: 40 };
 
 describe('depthField', () => {
-  it('passes through every probe reading at its position', () => {
-    DEPTHS.forEach((_, depthIndex) => {
-      const field = depthField(PROBES, depthIndex);
-      for (const probe of PROBES) {
-        if (probe.values[depthIndex] == null) continue;
-        expect(field(probe.x, probe.y)).toBe(probe.values[depthIndex]);
-      }
-    });
+  // An invented square field of about 75 by 55 m, with the scene's metres taken as offsets from its centre.
+  const centre = [7.5, 46.5];
+  const toLonLat = (x, y) => [centre[0] + x / 76500, centre[1] + y / 111200];
+  const outline = [[-40, -30], [40, -30], [40, 30], [-40, 30]].map(([x, y]) => toLonLat(x, y));
+  const grid = siteGrid(outline);
+  const probes = PROBES.map(p => {
+    const [lon, lat] = toLonLat(p.x, p.y);
+    return { ...p, lon, lat };
   });
 
-  it('stays within the readings', () => {
-    const field = depthField(PROBES, 0);
-    for (const [x, y] of [[0, 0], [-30, 30], [25, -25]]) {
-      expect(field(x, y)).toBeGreaterThanOrEqual(-150);
-      expect(field(x, y)).toBeLessThanOrEqual(300);
+  it('is the project grid field through the readings at the depth, read in the scene metres', () => {
+    const field = depthField(probes, 0, grid, toLonLat);
+    const direct = siteField(grid, probes.map(p => ({ lon: p.lon, lat: p.lat, value: p.values[0] })));
+    for (const [x, y] of [[0, 0], [-10, 5], [25, -20]]) expect(field(x, y)).toBe(direct(...toLonLat(x, y)));
+  });
+
+  it('stays within the readings, and leaves out a probe with none at the depth', () => {
+    const field = depthField(probes, 1, grid, toLonLat);
+    for (const [x, y] of [[0, 0], [-30, 25], [35, -25], [12, -8]]) {
+      expect(field(x, y)).toBeGreaterThanOrEqual(-60);
+      expect(field(x, y)).toBeLessThanOrEqual(50);
     }
   });
 
-  it('is the mean of two readings midway between them, with nothing added', () => {
-    const field = depthField([{ x: -10, y: 0, values: [100] }, { x: 10, y: 0, values: [300] }], 0);
-    expect(field(0, 0)).toBeCloseTo(200);
-    expect(field(0, 25)).toBeCloseTo(200);
-  });
-
-  it('is NaN everywhere when no probe has a reading at the depth', () => {
-    const field = depthField([{ x: 0, y: 0, values: [null, null, null, null] }], 1);
-    expect(field(1, 1)).toBeNaN();
+  it('is NaN outside the outline, and everywhere when no probe has a reading at the depth', () => {
+    expect(depthField(probes, 0, grid, toLonLat)(80, 80)).toBeNaN();
+    const none = depthField([{ ...probes[0], values: [null, null, null, null] }], 1, grid, toLonLat);
+    expect(none(1, 1)).toBeNaN();
   });
 });
 
@@ -117,7 +119,7 @@ describe('crossSection', () => {
 
   it('carries the ground height and every depth value at each sample', () => {
     expect(samples[1].ground).toBe(-44);
-    expect(samples[1].values).toEqual([-22, -21, -20, -19]);
+    expect(samples[1].values).toEqual(DEPTHS.map((_, k) => -22 + k));
   });
 
   it('marks the samples inside the ring', () => {

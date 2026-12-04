@@ -31,7 +31,6 @@ vi.mock('three', async importOriginal => {
 });
 
 const { SiteScene } = await import('./scene');
-const { theme } = await import('../../theme');
 const { terrainModel } = await import('./terrain');
 
 const flatTerrain = bounds => terrainModel({ bounds, size: [3, 3], base: 0, heights: new Array(9).fill(0) });
@@ -189,12 +188,14 @@ describe('SiteScene layers', () => {
 });
 
 describe('SiteScene variables', () => {
-  it('colours the position dots by name, the default for a null and white for a name left out', () => {
+  it('colours the position dots by name, hides one with no value and draws a name left out white', () => {
     scene.setPositionColours({ a: '#ff0000' });
     expect(scene.dots[0].material.color.getHexString()).toBe('ff0000');
+    expect(scene.dots[0].visible).toBe(true);
     scene.setPositionColours({ a: null });
-    expect(scene.dots[0].material.color.getHexString()).toBe(theme.noData.slice(1));
+    expect(scene.dots[0].visible).toBe(false);
     scene.setPositionColours({});
+    expect(scene.dots[0].visible).toBe(true);
     expect(scene.dots[0].material.color.getHexString()).toBe('ffffff');
   });
 

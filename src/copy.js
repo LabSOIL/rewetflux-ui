@@ -3,7 +3,7 @@
  * that a change to the text is a change to this file. The three measurement boxes still carry
  * short descriptions of what the map shows, until the project's own text for them arrives.
  */
-import { REDOX_DEPTHS } from './data';
+import { REDOX_DEPTHS, SLICE_DEPTHS } from './data';
 
 /** `[5, 15, 25]` as "5, 15 and 25". */
 export const listed = items =>
@@ -35,10 +35,15 @@ export const COPY = {
       title: 'What is measured',
       text: 'At fixed points across the bog, we measure greenhouse gas exchange between the soil and the air, together with the soil conditions that control it: redox potential, temperature and moisture.',
     },
+    // Each box names the variables it describes, so the map's info panel lists only those it shows.
     measures: [
-      { name: 'Gas flux', detail: 'CO₂ and CH₄ exchange between the soil and the air.' },
-      { name: 'Redox potential', detail: `Soil redox potential at ${listed(REDOX_DEPTHS)} cm depth.` },
-      { name: 'Temperature and moisture', detail: 'Soil temperature and estimated volumetric water content (%).' },
+      { name: 'Gas flux', detail: 'CO₂ and CH₄ exchange between the soil and the air.', variables: ['co2', 'ch4'] },
+      { name: 'Redox potential', detail: `Soil redox potential at ${listed(REDOX_DEPTHS)} cm depth.`, variables: ['redox'] },
+      {
+        name: 'Temperature and moisture',
+        detail: `Soil temperature and estimated volumetric water content (%), at ${listed(SLICE_DEPTHS)} cm depth.`,
+        variables: ['temperature', 'moisture'],
+      },
     ],
   },
 };

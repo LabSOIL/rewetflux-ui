@@ -1,10 +1,14 @@
 """Write the swissALTI3D height grids the 3D view draws, into src/data/:
 
 - terrain.json, the block around the site polygon, from the 0.5 m model;
-- surroundings.json, a square about 2.6 km across centred on the polygon, from the 2 m model.
+- surroundings.json, a square about 2.6 km across centred on the polygon, from the 2 m model;
+- elevation.webp and elevation.json, the site's elevation inside the polygon at the 0.5 m model's
+  own resolution, coloured low to high on the project's topography palette over its own range and
+  blended with a hillshade as the project's maps draw it, for the Terrain basemap.
 
 Each grid is regular in Web Mercator (EPSG:3857), so it lines up with the swisstopo basemap
-tiles. Running it twice gives the same files. Needs the GDAL command-line tools.
+tiles. Running it twice gives the same files. Needs the GDAL command-line tools, and GDAL's
+Python bindings with NumPy for the elevation image.
 
     python3 scripts/terrain.py [--cache DIR]
 """
@@ -26,6 +30,14 @@ SITE_PAD = 0.2
 SITE_CELLS = 128
 SURROUNDINGS_HALF_SPAN = 1300.0
 SURROUNDINGS_CELLS = 208
+# The elevation image: the 0.5 m model's own ground resolution, the project maps' palette from low
+# to high, and their hillshade, lit from 315 degrees at 45 degrees, laid over it at a fifth.
+ELEVATION_METRES = 0.5
+TOPO_PALETTE = [
+    (0.97, 0.95, 0.89), (0.87, 0.89, 0.79), (0.65, 0.80, 0.64), (0.35, 0.68, 0.52),
+    (0.13, 0.56, 0.53), (0.08, 0.39, 0.45), (0.07, 0.22, 0.38), (0.06, 0.11, 0.29),
+]
+HILLSHADE_ALPHA = 0.20
 
 
 def mercator(lon, lat):
@@ -128,6 +140,84 @@ def write_grid(name, bounds, cells, gsd, cache):
     print(f"{output.relative_to(ROOT)}: {nx} x {ny}, {min(values):.1f} to {max(values):.1f} m")
 
 
+def write_elevation(polygon, cache):
+    import numpy as np
+    from osgeo import gdal, ogr, osr
+
+    gdal.UseExceptions()
+    x0, y0, x1, y1 = polygon_box(polygon)
+    # Web Mercator metres per ground metre at the polygon's latitude.
+    stretch = 1 / math.cos(math.radians(lon_lat((x0 + x1) / 2, (y0 + y1) / 2)[1]))
+    step = ELEVATION_METRES * stretch
+    nx, ny = math.ceil((x1 - x0) / step), math.ceil((y1 - y0) / step)
+    x1, y0 = x0 + nx * step, y1 - ny * step
+    urls = tile_urls((x0, y0, x1, y1), 0.5)
+    vrt = cache / "elevation.vrt"
+    subprocess.run(["gdalbuildvrt", "-q", "-overwrite", str(vrt), *map(str, fetch(urls, cache))], check=True)
+    warped = gdal.Warp("", str(vrt), format="MEM", dstSRS="EPSG:3857", outputBounds=(x0, y0, x1, y1),
+                       width=nx, height=ny, resampleAlg="bilinear", dstNodata=-9999)
+    z = warped.GetRasterBand(1).ReadAsArray().astype(float)
+    z[z == -9999] = np.nan
+
+    # The polygon's cells, rows from the north.
+    mask = gdal.GetDriverByName("MEM").Create("", nx, ny, 1, gdal.GDT_Byte)
+    mask.SetGeoTransform(warped.GetGeoTransform())
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(3857)
+    mask.SetProjection(srs.ExportToWkt())
+    source = ogr.GetDriverByName("MEM").CreateDataSource("")
+    layer = source.CreateLayer("outline", srs)
+    ring = ogr.Geometry(ogr.wkbLinearRing)
+    for lon, lat in polygon["coordinates"][0]:
+        ring.AddPoint_2D(*mercator(lon, lat))
+    shape = ogr.Geometry(ogr.wkbPolygon)
+    shape.AddGeometry(ring)
+    feature = ogr.Feature(layer.GetLayerDefn())
+    feature.SetGeometry(shape)
+    layer.CreateFeature(feature)
+    gdal.RasterizeLayer(mask, [1], layer, burn_values=[1])
+    inside = (mask.GetRasterBand(1).ReadAsArray() == 1) & np.isfinite(z)
+
+    # The palette over the heights inside the polygon, low to high.
+    low, high = float(np.nanmin(z[inside])), float(np.nanmax(z[inside]))
+    t = np.clip((np.nan_to_num(z, nan=low) - low) / max(high - low, 1e-9), 0, 1)
+    stops = np.linspace(0, 1, len(TOPO_PALETTE))
+    colour = np.stack([np.interp(t, stops, [c[k] for c in TOPO_PALETTE]) for k in range(3)], axis=-1)
+
+    # The hillshade, on the ground's own metres, normalised over the image.
+    filled = np.where(np.isfinite(z), z, low)
+    d_north, d_east = np.gradient(filled, ELEVATION_METRES)
+    d_north = -d_north  # rows run from the north
+    slope = np.arctan(np.hypot(d_east, d_north))
+    aspect = np.arctan2(d_north, -d_east)
+    azimuth, altitude = math.radians(315), math.radians(45)
+    shade = np.maximum(0, math.sin(altitude) * np.cos(slope) + math.cos(altitude) * np.sin(slope) * np.cos(azimuth - aspect))
+    shade = (shade - shade.min()) / (shade.max() - shade.min() + 1e-12)
+    grey = (0.15 + 0.85 * shade)[..., None]
+    rgb = (1 - HILLSHADE_ALPHA) * colour + HILLSHADE_ALPHA * grey
+
+    pixels = np.dstack([np.round(rgb * 255), np.where(inside, 255, 0)]).astype(np.uint8)
+    image = gdal.GetDriverByName("MEM").Create("", nx, ny, 4, gdal.GDT_Byte)
+    for k in range(4):
+        image.GetRasterBand(k + 1).WriteArray(pixels[..., k])
+    output = DATA / "elevation.webp"
+    gdal.GetDriverByName("WEBP").CreateCopy(str(output), image, options=["LOSSLESS=TRUE"])
+    for extra in DATA.glob("elevation.webp.aux.xml"):
+        extra.unlink()
+    west, south = lon_lat(x0, y0)
+    east, north = lon_lat(x1, y1)
+    years = ", ".join(sorted({year for year, _ in urls}))
+    document = {
+        "source": f"swisstopo swissALTI3D {years}, 0.5 m",
+        "bounds": [round(v, 7) for v in (west, south, east, north)],
+        "size": [nx, ny],
+        "min": round(low, 1),
+        "max": round(high, 1),
+    }
+    (DATA / "elevation.json").write_text(json.dumps(document) + "\n")
+    print(f"src/data/elevation.webp: {nx} x {ny}, {low:.1f} to {high:.1f} m, {output.stat().st_size // 1024} kB")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache", type=Path, help="directory to keep the downloaded tiles in")
@@ -138,6 +228,7 @@ def main():
         cache.mkdir(parents=True, exist_ok=True)
         write_grid("terrain", site_bounds(polygon), SITE_CELLS, 0.5, cache)
         write_grid("surroundings", surroundings_bounds(polygon), SURROUNDINGS_CELLS, 2, cache)
+        write_elevation(polygon, cache)
 
 
 if __name__ == "__main__":

@@ -60,8 +60,9 @@ export const PROFILE_TYPE_FOR_DATA = {
 
 /**
  * The legend of a layer (`CO2`, `CH4`, `Temperature`, `Moisture` or `Redox`), or null for any other:
- * its title, colour scale and range. The fluxes, temperature and moisture span `values`, rounded
- * outwards, and redox spans `redoxMin` to `redoxMax`. A flux's scale is diverging with its middle at
+ * its title, colour scale and range. The fluxes, temperature and moisture span `values` from the
+ * lowest to the highest (half a unit either side of a single value), as the project's maps do,
+ * and redox spans `redoxMin` to `redoxMax`. A flux's scale is diverging with its middle at
  * zero, uptake below and emission above. The 2D map and the 3D scene both draw from it.
  */
 export function variableLegend(variable, { values = [], redoxMin = 0, redoxMax = 1 } = {}) {
@@ -71,8 +72,12 @@ export function variableLegend(variable, { values = [], redoxMin = 0, redoxMax =
     return { title, colorScale: getColorScale('redox', redoxMin, redoxMax), minVal: redoxMin, maxVal: redoxMax };
   }
   const finite = values.filter(v => typeof v === 'number');
-  const minVal = finite.length ? Math.floor(Math.min(...finite)) : 0;
-  const maxVal = finite.length ? Math.ceil(Math.max(...finite)) : 1;
+  let minVal = finite.length ? Math.min(...finite) : 0;
+  let maxVal = finite.length ? Math.max(...finite) : 1;
+  if (minVal === maxVal) {
+    minVal -= 0.5;
+    maxVal += 0.5;
+  }
   if (FLUX_LAYERS.has(variable)) {
     const domain = minVal < 0 && maxVal > 0 ? [minVal, 0, maxVal] : [minVal, maxVal];
     return { title, colorScale: chroma.scale(getPalette('redox')).domain(domain), minVal, maxVal };
@@ -83,6 +88,16 @@ export function variableLegend(variable, { values = [], redoxMin = 0, redoxMax =
     minVal,
     maxVal,
   };
+}
+
+/**
+ * A legend's value as its scale labels it: whole numbers over a span of 50 or more, one decimal
+ * over 5 or more, else two.
+ */
+export function legendLabel(value, minVal, maxVal) {
+  const span = Math.abs(maxVal - minVal);
+  const decimals = span >= 50 ? 0 : span >= 5 ? 1 : 2;
+  return Number(value).toFixed(decimals);
 }
 
 /** The hex colour of a value on a legend, or null when there is no value. */

@@ -1,23 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, MAX_ZOOM, thumbnailTiles, tileOptions } from './basemap';
+import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, MAX_ZOOM, SITE_ELEVATION, thumbnailTiles, tileOptions } from './basemap';
 
 describe('basemap layers', () => {
-  it('lists exactly the two swisstopo base layers', () => {
-    expect(BASEMAP_LAYERS.map(layer => layer.id)).toEqual(['topo', 'aerial']);
+  it('lists the terrain, topo and aerial swisstopo base layers', () => {
+    expect(BASEMAP_LAYERS.map(layer => layer.id)).toEqual(['terrain', 'topo', 'aerial']);
     for (const layer of BASEMAP_LAYERS) {
       expect(layer.url.startsWith('https://wmts20.geo.admin.ch/')).toBe(true);
     }
   });
 
-  it('shows aerial by default', () => {
-    expect(DEFAULT_BASEMAP_ID).toBe('aerial');
+  it('shows the terrain by default', () => {
+    expect(DEFAULT_BASEMAP_ID).toBe('terrain');
+  });
+
+  it("lays the site's elevation over the terrain's relief only, on the bounds its image covers", () => {
+    const withSite = BASEMAP_LAYERS.filter(layer => layer.site);
+    expect(withSite.map(layer => layer.id)).toEqual(['terrain']);
+    expect(withSite[0].site).toBe(SITE_ELEVATION);
+    const [[south, west], [north, east]] = SITE_ELEVATION.bounds;
+    expect(south).toBeLessThan(north);
+    expect(west).toBeLessThan(east);
+    expect(SITE_ELEVATION.min).toBeLessThan(SITE_ELEVATION.max);
   });
 });
 
 describe('basemap zoom', () => {
   it('gives each layer the deepest zoom its swisstopo tiles reach', () => {
     const nativeZoom = Object.fromEntries(BASEMAP_LAYERS.map(layer => [layer.id, layer.maxNativeZoom]));
-    expect(nativeZoom).toEqual({ topo: 19, aerial: 20 });
+    expect(nativeZoom).toEqual({ terrain: 18, topo: 19, aerial: 20 });
   });
 
   it('lets the map zoom to the deepest native zoom of any layer', () => {

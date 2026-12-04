@@ -47,8 +47,8 @@ describe('data source', () => {
     expect(source.getSeasonsWithData('ch4')).toEqual([]);
   });
 
-  it('gives each location with a redox value in a season its values by depth', () => {
-    expect(source.getSeasonalRedoxProfiles('winter')).toEqual([
+  it('gives each location with a value of a variable in a season its values by depth', () => {
+    expect(source.getSeasonalProfiles('redox', 'winter')).toEqual([
       {
         id: 'Position 1',
         name: 'Position 1',
@@ -56,7 +56,15 @@ describe('data source', () => {
         values: { 10: 250, 30: -120 },
       },
     ]);
-    expect(source.getSeasonalRedoxProfiles('summer')).toEqual([]);
+    expect(source.getSeasonalProfiles('redox', 'summer')).toEqual([]);
+    expect(source.getSeasonalProfiles('moisture', 'summer')).toEqual([
+      {
+        id: 'Position 1',
+        name: 'Position 1',
+        geom: { 4326: { srid: 4326, x: 8.01, y: 46.01 } },
+        values: { 15: 0.31 },
+      },
+    ]);
   });
 
   it('lists the site outline, and each location once under each profile type its variables are drawn at', () => {
@@ -126,9 +134,19 @@ describe('component imports', () => {
 });
 
 describe('redox depths', () => {
-  it('are the depths the built-in data holds redox values at, shallowest first', async () => {
+  it('are the depths the built-in data holds redox at, shallowest first', async () => {
     const { REDOX_DEPTHS } = await import('./index');
     const held = [...new Set(site.values.filter(v => v.variable === 'redox').map(v => Number(v.option)))];
     expect(REDOX_DEPTHS).toEqual(held.sort((a, b) => a - b));
+  });
+});
+
+describe('sliced variable', () => {
+  it('is moisture, the one variable interpolated, at the depths the built-in data holds it, shallowest first', async () => {
+    const { SLICE_VARIABLE, SLICE_DEPTHS, isInterpolated } = await import('./index');
+    expect(SLICE_VARIABLE).toBe('moisture');
+    expect(['co2', 'ch4', 'redox', 'temperature', 'moisture'].filter(isInterpolated)).toEqual(['moisture']);
+    const held = [...new Set(site.values.filter(v => v.variable === 'moisture').map(v => Number(v.option)))];
+    expect(SLICE_DEPTHS).toEqual(held.sort((a, b) => a - b));
   });
 });

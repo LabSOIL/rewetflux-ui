@@ -13,10 +13,10 @@ const Probe = () => {
   return <output data-testid="option">{String(option)}</output>;
 };
 
-// Data with redox values at four depths.
-const REDOX_DEPTHS = {
-  getOptions: variable => (variable === 'redox' ? [35, 5, 25, 15] : []),
-  getSeasonsWithData: () => [],
+// Data with values of every variable: redox at four depths, moisture at two.
+const DEPTHS = {
+  getOptions: variable => ({ redox: [35, 5, 25, 15], moisture: [60, 15] })[variable] ?? [],
+  getSeasonsWithData: () => ['summer'],
 };
 
 describe('SidePanel depth layers', () => {
@@ -26,7 +26,7 @@ describe('SidePanel depth layers', () => {
   const render = async initial => {
     await act(async () => {
       root.render(
-        <SelectionProvider source={REDOX_DEPTHS} initial={initial}>
+        <SelectionProvider source={DEPTHS} initial={initial}>
           <SidePanel />
           <Probe />
         </SelectionProvider>,
@@ -111,7 +111,7 @@ describe('SidePanel cross-section', () => {
     await act(async () => {
       root.render(
         <ViewProvider start3D={() => start3D}>
-          <SelectionProvider source={REDOX_DEPTHS} initial={{ variable: 'redox', option: 5 }}>
+          <SelectionProvider source={DEPTHS} initial={{ variable: 'moisture', option: 15 }}>
             <SidePanel />
             <CrossSection />
           </SelectionProvider>
@@ -218,6 +218,31 @@ describe('SidePanel cross-section', () => {
   });
 });
 
+describe('SidePanel variable choices', () => {
+  it('offers only the variables the data holds values of', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const soilOnly = {
+      getOptions: variable => (['temperature', 'moisture'].includes(variable) ? [15, 60] : []),
+      getSeasonsWithData: variable => (['temperature', 'moisture'].includes(variable) ? ['summer'] : []),
+    };
+    await act(async () => {
+      root.render(
+        <SelectionProvider source={soilOnly}>
+          <SidePanel />
+        </SelectionProvider>,
+      );
+    });
+    const trigger = [...container.querySelectorAll('button')].find(b => b.textContent.includes('Variable'));
+    await act(async () => trigger.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const chips = [...container.querySelectorAll('.popup .MuiChip-root')].map(c => c.textContent);
+    expect(chips).toEqual(['Temperature', 'Moisture']);
+    act(() => root.unmount());
+    container.remove();
+  });
+});
+
 describe('SidePanel variable popup', () => {
   let container;
   let root;
@@ -249,7 +274,7 @@ describe('SidePanel variable popup', () => {
     root = createRoot(container);
     await act(async () => {
       root.render(
-        <SelectionProvider source={REDOX_DEPTHS} initial={{ variable: 'redox', option: 5 }}>
+        <SelectionProvider source={DEPTHS} initial={{ variable: 'redox', option: 5 }}>
           <SidePanel />
           <VariableProbe />
         </SelectionProvider>,

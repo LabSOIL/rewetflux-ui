@@ -40,8 +40,8 @@ function SiteMap() {
     const activeArea = areas.find(a => a.id === activeAreaId);
     if (!activeArea) return { min: 0, max: 1 };
     
-    return redoxRangeOf(activeArea.sensors, depth);
-  }, [areas, activeAreaId, selectedData, depth]);
+    return redoxRangeOf(activeArea.sensors, depth, season);
+  }, [areas, activeAreaId, selectedData, depth, season]);
 
   const selectArea = (id, recenter = false) => {
     if (recenter) setShouldRecenter(true);

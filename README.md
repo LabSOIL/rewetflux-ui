@@ -9,7 +9,8 @@ The site opens in 3D where the browser draws WebGL2: straight down over the map'
 framing, with the layers flat until you tilt. `?view=2d` opens the 2D map instead. Pressing 3D
 layers in the rail opens the 3D view from the map, which flies up to its oblique view: the
 ground from swissALTI3D, draped with the chosen basemap, about 2.6 km of surroundings, and the
-redox layers at 5, 15, 25 and 35 cm, the 5 cm one on the ground and each deeper one a step below.
+soil moisture layers at the depths the data holds it, 15 and 60 cm, the shallowest on the ground
+and the deeper one a step below.
 Pressing it again returns to the map at the same place. The controls
 follow other 3D maps: scroll zooms, drag moves, right-drag or Shift-drag turns and tilts, Shift
 with the arrows tilts and turns. The controls at the bottom right zoom; above them, Reset view
@@ -20,9 +21,24 @@ cross-section that cuts the landscape and the layers along a line, which the rai
 button, under 3D layers, turns off and on: its two
 move handles slide the cut nearer or further, and the turn handles at its ends turn it (Shift
 snaps to 15°), and the Spacing slider under it sets how far apart the layers hang. The basemap
-switcher at the bottom left swaps between the topographic map and the aerial imagery, in 2D and
-3D alike. The layers are generated from the
-probe readings (inverse-distance weighting plus seeded noise), not measured rasters.
+switcher at the bottom left steps through the terrain, the topographic map and the aerial imagery,
+in 2D and 3D alike. The site opens on the terrain: swisstopo's swissALTI3D shaded relief, darkened,
+around the site, and inside its outline the site's own elevation from the 0.5 m model at that
+resolution, coloured low to high on the project's topography palette and blended with a hillshade
+as the project's maps draw it (`src/data/elevation.webp`, written by `scripts/terrain.py`).
+
+The site shows seasonal summaries of the project's measurements: soil moisture and temperature at
+15 and 60 cm, and soil redox at the depths `src/data/site.json` gives its four channels. The variable
+menu offers only the variables the data holds values of, so CO₂ and CH₄ fluxes appear once their
+seasonal values are added to `src/data/site.json`.
+
+Soil moisture is the one variable the site interpolates, as the team maps it. Its layers, and the
+field the 2D map and the top-down scene draw under its points and read on hover, are interpolated
+from the seasonal values by the project's own mapping method
+(`src/utils/gaussianMap.js`): a 2 m Swiss LV95 grid inside the site outline, each value spread over
+the cells within 15 m of it by a Gaussian footprint (sigma 5 m, total weight 50), and the field the
+solution of a graph Laplacian over neighbouring cells, its edges reflective, plus those weights.
+Each map's colours span its own values.
 
 `scripts/terrain.py` writes the height grids, `src/data/terrain.json` for the site and
 `src/data/surroundings.json` around it. It needs the GDAL command-line tools:
@@ -83,8 +99,8 @@ rail popup open, visible text meets WCAG AA against its composed background, no 
 opens under a panel at 1430x830, 1024x700 and 800x600, the Variable popup opens on hover and
 stays open across the gap to it and a brief stray of the pointer, the depth gauge sits inside the rail,
 each partner logo has a box, and the 3D view covers the map, keeps its panels apart with the
-cross-section on, opens and closes with the redox layers toggle, opens with its cross-section on and
-turns it off from the rail, moves and turns it by its handles, and the site opens on the aerial 2D map. Map tiles are answered with a flat `#e8e8e8` tile, so the tests need
+cross-section on, opens and closes with the 3D layers toggle, opens with its cross-section on and
+turns it off from the rail, moves and turns it by its handles, and the site opens on the terrain 2D map. Map tiles are answered with a flat `#e8e8e8` tile, so the tests need
 no network. The selectors are named once, in `e2e/selectors.js`.
 
 Install the browser once, then build and run:

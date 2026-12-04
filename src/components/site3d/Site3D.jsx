@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getArea, getSeasonalAt, getSeasonalRedoxProfiles, getSeasonsWithData } from '../../data';
-import { SEASONS } from '../../utils/seasons';
+import { SLICE_VARIABLE, getArea, getSeasonalAt, getSeasonalProfiles, getSeasonsWithData, isInterpolated } from '../../data';
 import { getSurroundings, getTerrain } from '../../data/terrain';
 import { useSelection } from '../../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView, zoomFor } from '../../contexts/ViewContext';
 import { scaleBar } from '../maps/mapStyle';
 import { theme } from '../../theme';
-import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, getColorScale, variableLegend } from '../../utils/colourMap';
+import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, valueText, variableLegend } from '../../utils/colourMap';
 import { redoxRange } from '../../utils/redoxRange';
 import { openingSeason } from '../../utils/seasons';
 import { BASEMAP_LAYERS } from '../maps/basemap';
@@ -27,6 +26,8 @@ import ProfilePanel from './ProfilePanel';
 import { signal, useSignal } from './signal';
 import { OPENING_CUT_ANGLE, SiteScene, ZOOM_STEP } from './scene';
 import { terrainModel } from './terrain';
+import { siteField, siteGrid } from '../../utils/gaussianMap';
+import { fieldPoints } from '../maps/fieldImage';
 import { loadTower } from './tower';
 import { basemapCanvas } from './tiles';
 import './Site3D.css';
@@ -87,11 +88,13 @@ function siteModel() {
     ring,
     grid,
     coverage: ringCoverage(ring, grid),
+    // The project's interpolation grid over the outline, which the slices' fields are solved on.
+    mapGrid: siteGrid(area.geom.coordinates[0]),
     positions,
     sensors,
     centre,
     reach: Math.max(...ring.map(([e, n]) => Math.hypot(e - centre[0], n - centre[1]))),
-    openingSeason: openingSeason(getSeasonsWithData('redox')),
+    openingSeason: openingSeason(getSeasonsWithData(SLICE_VARIABLE)),
     surroundings: {
       terrain: around,
       grid: aroundGrid,
@@ -162,17 +165,22 @@ const cachedRasters = (model, season) => {
   return rasterCache.get(season);
 };
 
-// The interpolated rasters of one season: a field per depth through the probe readings, painted over the grid.
+// The layer the slices draw, as the legends and readings name it.
+const SLICE_LAYER = LAYER_FOR_VARIABLE[SLICE_VARIABLE];
+
+// The interpolated rasters of one season: a field per depth through the probe readings, painted over
+// the grid on one scale over every depth, so the slices compare.
 function seasonRasters(model, season) {
-  const { toLocal } = model.terrain.frame;
-  const probes = getSeasonalRedoxProfiles(season).map(p => {
-    const [x, y] = toLocal(p.geom['4326'].x, p.geom['4326'].y);
-    return { name: p.name, x, y, values: DEPTHS.map(d => p.values[d]) };
+  const { toLocal, toLonLat } = model.terrain.frame;
+  const probes = getSeasonalProfiles(SLICE_VARIABLE, season).map(p => {
+    const { x: lon, y: lat } = p.geom['4326'];
+    const [x, y] = toLocal(lon, lat);
+    return { name: p.name, x, y, lon, lat, values: DEPTHS.map(d => p.values[d]) };
   });
   const range = readingRange(probes) ?? { min: -1, max: 1 };
-  const scale = getColorScale('redox', range.min, range.max);
+  const { colorScale: scale } = variableLegend(SLICE_LAYER, { values: [range.min, range.max] });
   const colour = colourLookup(value => hexChannels(scale(value).hex()), range.min, range.max);
-  const fields = DEPTHS.map((_, k) => depthField(probes, k));
+  const fields = DEPTHS.map((_, k) => depthField(probes, k, model.mapGrid, toLonLat));
   return {
     probes,
     fields,
@@ -194,23 +202,27 @@ function mapView(model, from) {
   };
 }
 
-function tooltipText(hover, reading) {
+// A slice's or probe's value with its unit, as the map's hover names it.
+const sliceValue = value => valueText(SLICE_LAYER, value);
+
+function tooltipText(hover, reading, fieldLabel) {
   if (hover.kind === 'slice') {
     return Number.isFinite(hover.value)
-      ? `${hover.depth} cm: ${Math.round(hover.value)} mV (interpolated)`
+      ? `${hover.depth} cm: ${sliceValue(hover.value)} (interpolated)`
       : `${hover.depth} cm: no data`;
   }
   if (hover.kind === 'probe') {
     return Number.isFinite(hover.value)
-      ? `${hover.name}, ${hover.depth} cm: ${Math.round(hover.value)} mV`
+      ? `${hover.name}, ${hover.depth} cm: ${sliceValue(hover.value)}`
       : `${hover.name}, ${hover.depth} cm: no reading`;
   }
+  if (hover.kind === 'field') return fieldLabel?.(hover.value) ?? null;
   if (hover.kind === 'ground') return `Ground ${hover.elevation.toFixed(1)} m`;
   if (hover.kind === 'position' && reading?.(hover.name)) return `${hover.name}: ${reading(hover.name)}`;
   return hover.name;
 }
 
-function HoverTip({ hover, reading }) {
+function HoverTip({ hover, reading, fieldLabel }) {
   const at = useSignal(hover);
   if (!at) return null;
   // A point or the tower takes the 2D map's own hover label, above it, so the two views match.
@@ -233,9 +245,11 @@ function HoverTip({ hover, reading }) {
       </div>
     );
   }
+  const text = tooltipText(at, reading, fieldLabel);
+  if (!text) return null;
   return (
     <div className="site3d-tooltip" style={{ left: at.clientX, top: at.clientY }}>
-      {tooltipText(at, reading)}
+      {text}
     </div>
   );
 }
@@ -263,7 +277,7 @@ function CutProfile({ profile, colour, base }) {
 
 /**
  * The site in 3D over the map: it opens from above, framed as the map was, and tilts to show
- * the redox slices at four depths hanging under the ground, with an optional cross-section.
+ * the slices of the interpolated variable at its depths hanging under the ground, with an optional cross-section.
  */
 export default function Site3D({ areaColour }) {
   const view = useView();
@@ -289,30 +303,42 @@ export default function Site3D({ areaColour }) {
   const rasters = useMemo(() => cachedRasters(model, season), [model, season]);
 
   // Every variable colours the position dots by its value at the depth and season, on the legend
-  // the 2D map draws it on, from the sensors its markers are drawn at. Redox's legend is the slices'.
-  const redox = variable === 'redox';
+  // the 2D map draws it on, from the sensors its markers are drawn at. With the 3D layers on, the
+  // sliced variable's legend is the slices'.
+  const sliced = variable === SLICE_VARIABLE;
   const layer = LAYER_FOR_VARIABLE[variable];
   const { legend, colours, shown, reading } = useMemo(() => {
     // A variable the map draws no markers for shows no dots either.
     if (!layer) return { legend: null, colours: {}, shown: new Set(), reading: null };
     const sensors = model.sensors.filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[layer]);
-    // With the layers off the scene stands in for the map and takes its legend; with them on, the slices'.
-    const range = redoxRange(model.sensors, option);
-    const scale = redox && !view.layers
+    // The shown season's values alone, as the 2D map spans them.
+    const values = sensors.map(s => getSeasonalAt(s.id, VARIABLE_FOR_LAYER[layer], option, season));
+    const range = redoxRange(model.sensors, option, season);
+    const scale = sliced && view.layers
+      ? { ...variableLegend(layer), colorScale: rasters.scale, minVal: rasters.range.min, maxVal: rasters.range.max }
+      : layer === 'Redox'
       ? variableLegend('Redox', { redoxMin: range.min, redoxMax: range.max })
-      : redox
-      ? {
-          ...variableLegend('Redox'),
-          colorScale: rasters.scale,
-          minVal: Math.round(rasters.range.min),
-          maxVal: Math.round(rasters.range.max),
-        }
-      : variableLegend(layer, {
-          // Over every season, so that a colour stands for the same value whichever season shows.
-          values: sensors.flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_LAYER[layer], option, key))),
-        });
+      : variableLegend(layer, { values });
     return { legend: scale, shown: new Set(sensors.map(s => s.id)), ...positionDots({ layer, legend: scale, sensors, depth: option, season }) };
-  }, [redox, layer, model, option, season, rasters, view.layers]);
+  }, [sliced, layer, model, option, season, rasters, view.layers]);
+
+  // While the scene stands in for the map (the slices off), the ground inside the polygon shows an
+  // interpolated variable's field as the 2D map draws it under its points, and reads it on hover.
+  const mapLook = !(sliced && view.layers);
+  const groundField = useMemo(() => {
+    if (!layer || !legend || !mapLook || !isInterpolated(variable)) return null;
+    const points = fieldPoints({ sensors: model.sensors }, layer, option, season);
+    if (!points.some(p => Number.isFinite(p.value))) return null;
+    const field = siteField(model.mapGrid, points);
+    const { toLonLat } = model.terrain.frame;
+    const valueAt = (x, y) => field(...toLonLat(x, y));
+    const colour = colourLookup(value => hexChannels(legend.colorScale(value).hex()), legend.minVal, legend.maxVal);
+    return { pixels: paintField(valueAt, model.coverage, model.grid, colour), valueAt };
+  }, [variable, layer, legend, mapLook, model, option, season]);
+  const fieldLabel = useMemo(
+    () => (layer ? value => (Number.isFinite(value) ? `${option} cm: ${valueText(layer, value, option)} (interpolated)` : null) : null),
+    [layer, option],
+  );
 
   // The cut line at a direction in degrees, with the samples along the block for the layers' face
   // and the profile, and along the whole surroundings for the landscape's face.
@@ -408,6 +434,7 @@ export default function Site3D({ areaColour }) {
     Promise.all([draw(model.terrain.frame.mercatorBounds, BASEMAP_ZOOM), draw(aroundBounds, SURROUNDINGS_ZOOM)]).then(
       ([block, around]) => {
         if (cancelled) return;
+        scene.current.setAreaWash(!layers.some(layer => layer.site));
         scene.current.setBasemap(block);
         scene.current.setSurroundingsBasemap(around);
         scene.current.setDetail(null);
@@ -425,15 +452,19 @@ export default function Site3D({ areaColour }) {
     scene.current.setRasters({ ...rasters, grid: model.grid });
   }, [rasters, model]);
 
-  // The slices, their labels and the probes show only with the 3D layers on, and only for redox.
+  // The slices, their labels and the probes show only with the 3D layers on, and only for the sliced variable.
   useEffect(() => {
-    scene.current.setSelectedDepth(redox && view.layers ? option : null);
-    scene.current.setLayersShown(redox && view.layers);
-  }, [redox, option, view.layers]);
+    scene.current.setSelectedDepth(sliced && view.layers ? option : null);
+    scene.current.setLayersShown(sliced && view.layers);
+  }, [sliced, option, view.layers]);
 
   useEffect(() => {
     scene.current.setPositionColours(colours, shown);
   }, [colours, shown]);
+
+  useEffect(() => {
+    scene.current.setGroundField(groundField?.pixels ?? null, model.grid, groundField?.valueAt ?? null);
+  }, [groundField, model]);
 
 
   useEffect(() => {
@@ -504,8 +535,8 @@ export default function Site3D({ areaColour }) {
         <div className="map-card site3d-card">
           {legend && <Legend {...legend} />}
         </div>
-        {cutOn && redox && <CutProfile profile={profile} colour={rasters.colour} base={model.terrain.base} />}
-        <HoverTip hover={hover} reading={reading} />
+        {cutOn && sliced && <CutProfile profile={profile} colour={rasters.colour} base={model.terrain.base} />}
+        <HoverTip hover={hover} reading={reading} fieldLabel={fieldLabel} />
         {!view.layers && <ScaleBar groundScale={groundScale} />}
         <div className="site3d-attribution">
           Terrain and basemap &copy;{' '}

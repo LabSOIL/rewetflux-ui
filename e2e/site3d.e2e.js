@@ -178,7 +178,7 @@ test('the 3D layers draw over the map, and turning them off hands back to the ma
     await page.close();
 });
 
-test('the site opens on the 2D map, on the aerial basemap', async ({ browser }) => {
+test('the site opens on the 2D map, on the terrain basemap', async ({ browser }) => {
     const page = await openSite(browser, WINDOW_SIZES[0]);
     await expect(page.locator(SITE_3D.root)).toHaveCount(0);
     await expect(page.locator(PANELS.basemap)).toHaveText('Topo');

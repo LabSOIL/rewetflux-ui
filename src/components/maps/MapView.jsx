@@ -5,7 +5,7 @@ import { CatchmentLayers } from './Catchment';
 import { BaseLayers, BaseSwitcher, DEFAULT_BASEMAP_ID } from './Layers';
 import TowerMarker from './TowerMarker';
 import ViewControls from './ViewControls';
-import { MAX_ZOOM } from './basemap';
+import { BASEMAP_LAYERS, MAX_ZOOM } from './basemap';
 import { applySiteOpeningView, panelReach } from './siteOpeningView';
 import { REOPEN_MARGIN, mercator, withinGround } from '../site3d/geo';
 import { mapViewOf, useView, zoomFor } from '../../contexts/ViewContext';
@@ -145,7 +145,8 @@ export default function MapView({
         <ReopenScene />
         <RegisterMap />
         <BaseLayers baseId={baseId} />
-        <Pane name="rasterPane" style={{ zIndex: 450 }} />
+        {/* The interpolated field: over the basemap, under the outline and the points. */}
+        <Pane name="fieldPane" style={{ zIndex: 350 }} />
         <ScaleControl imperial={false} maxWidth={SCALE_MAX_WIDTH} />
         <CatchmentLayers
           areas={areas}
@@ -160,6 +161,7 @@ export default function MapView({
           season={season}
           redoxMin={redoxMin}
           redoxMax={redoxMax}
+          areaWash={!BASEMAP_LAYERS.find(layer => layer.id === baseId)?.site}
         />
         <TowerMarker />
       </MapContainer>

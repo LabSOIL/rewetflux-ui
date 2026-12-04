@@ -12,6 +12,7 @@ import { useSelection } from '../contexts/SelectionContext';
 import { useView } from '../contexts/ViewContext';
 import { theme } from '../theme';
 import { VARIABLES } from '../utils/selection';
+import { SLICE_VARIABLE } from '../data';
 import { hasSeasonBar } from './BottomBar';
 import { useHoverPopup } from '../utils/hoverPopup';
 
@@ -22,7 +23,7 @@ const spacingSx = {
 };
 
 export default function SidePanel() {
-  const { variable, option, options, selectVariable, selectOption } = useSelection();
+  const { variable, option, options, variables: offered, selectVariable, selectOption } = useSelection();
   const [activePanel, setActivePanel] = useState(null);
   const view = useView();
   const layers3D = view != null && view.layers;
@@ -36,9 +37,9 @@ export default function SidePanel() {
     setActivePanel(activePanel === panel ? null : panel);
   };
   const close = () => setActivePanel(null);
-  // The 3D layers show redox, so choosing another variable turns them off.
+  // The 3D layers show the sliced variable, so choosing another variable turns them off.
   const chooseVariable = key => {
-    if (key !== 'redox') view?.setLayers(false);
+    if (key !== SLICE_VARIABLE) view?.setLayers(false);
     selectVariable(key);
   };
 
@@ -58,7 +59,7 @@ export default function SidePanel() {
             <span className="current-selection">{variableLabel}</span>
           </div>
         </button>
-        {view && variable === 'redox' && (
+        {view && variable === SLICE_VARIABLE && (
           <button onClick={view.toggleLayers} className={layers3D ? 'active' : ''} aria-pressed={layers3D}>
             <div className="button-content">
               <ViewInArOutlinedIcon />
@@ -115,7 +116,7 @@ export default function SidePanel() {
       {variables.open && (
         <ChoicePanel
           title="Variable"
-          choices={VARIABLES.map(v => ({ value: v.key, label: v.label }))}
+          choices={(offered ?? VARIABLES).map(v => ({ value: v.key, label: v.label }))}
           selected={variable}
           onSelect={chooseVariable}
           onClose={variables.close}

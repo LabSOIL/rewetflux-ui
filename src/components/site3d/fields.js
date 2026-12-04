@@ -1,31 +1,23 @@
-import { REDOX_DEPTHS } from '../../data';
+import { SLICE_DEPTHS } from '../../data';
+import { siteField } from '../../utils/gaussianMap';
 import { insideRing } from './geo';
 
-/** The depths in cm the slices are drawn at, shallowest first: those the data holds redox values at. */
-export const DEPTHS = REDOX_DEPTHS;
+/** The depths in cm the slices are drawn at, shallowest first: those the data holds the sliced variable at. */
+export const DEPTHS = SLICE_DEPTHS;
 
 /**
- * The field at one depth: inverse-distance weighting (power 2) of the probes' readings there, so it
- * passes through every reading and stays within them. `probes` are [{ x, y, values }] with
- * `values[depthIndex]` null where a probe has none. Returns (x, y) => value; NaN everywhere when no
- * probe has a reading at the depth.
+ * The field at one depth, by the project's own interpolation (utils/gaussianMap) through the probes'
+ * readings there over the site grid `grid`. `probes` are [{ lon, lat, values }] with
+ * `values[depthIndex]` null where a probe has none; `toLonLat` turns the scene's metres into a
+ * longitude and latitude. Returns (x, y) => value in the scene's metres; NaN outside the outline,
+ * and everywhere when no probe has a reading at the depth.
  */
-export function depthField(probes, depthIndex) {
-  const points = probes
-    .filter(p => Number.isFinite(p.values[depthIndex]))
-    .map(p => [p.x, p.y, p.values[depthIndex]]);
-  if (!points.length) return () => NaN;
-  return (x, y) => {
-    let weights = 0;
-    let sum = 0;
-    for (const [px, py, value] of points) {
-      const d2 = (x - px) ** 2 + (y - py) ** 2;
-      if (d2 < 1e-12) return value;
-      weights += 1 / d2;
-      sum += value / d2;
-    }
-    return sum / weights;
-  };
+export function depthField(probes, depthIndex, grid, toLonLat) {
+  const field = siteField(
+    grid,
+    probes.map(p => ({ lon: p.lon, lat: p.lat, value: p.values[depthIndex] })),
+  );
+  return (x, y) => field(...toLonLat(x, y));
 }
 
 /** The lowest and highest reading over every probe and depth, `{ min, max }`, or null with none. */

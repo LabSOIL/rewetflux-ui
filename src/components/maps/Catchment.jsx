@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Polygon,
   CircleMarker,
+  ImageOverlay,
   Tooltip,
   useMap,
 } from 'react-leaflet';
@@ -16,10 +17,11 @@ import {
   valueText as valueTextOf,
   variableLegend,
 } from '../../utils/colourMap';
-import { getSeasonalAt } from '../../data';
-import { SEASONS } from '../../utils/seasons';
+import { getSeasonalAt, isInterpolated } from '../../data';
 import { flyToClearOfPanels } from './siteOpeningView';
-import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerPathOptions } from './mapStyle';
+import { fieldImage } from './fieldImage';
+import FieldHover from './FieldHover';
+import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerEdgeOptions, markerPathOptions } from './mapStyle';
 
 export function CatchmentLayers({
   areas,
@@ -34,6 +36,7 @@ export function CatchmentLayers({
   season,
   redoxMin,
   redoxMax,
+  areaWash = true,
 }) {
   const map = useMap();
   const [hasZoomed, setHasZoomed] = useState(false);
@@ -81,13 +84,27 @@ export function CatchmentLayers({
         : areas.flatMap(a => a.sensors)
       )
         .filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[dataOption])
-        // Over every season, so that a colour stands for the same value whichever season shows.
-        .flatMap(s => SEASONS.map(({ key }) => getSeasonalAt(s.id, VARIABLE_FOR_LAYER[dataOption], depth, key)));
+        // The shown season's alone: each map spans its own values, as the project's maps do.
+        .map(s => getSeasonalAt(s.id, VARIABLE_FOR_LAYER[dataOption], depth, season));
     }
     return variableLegend(dataOption, { values, redoxMin, redoxMax });
-  }, [areas, activeAreaId, dataOption, depth, redoxMin, redoxMax]);
+  }, [areas, activeAreaId, dataOption, depth, season, redoxMin, redoxMax]);
 
   const getColor = v => (legend && positionColour(legend, v)) || defaultColour;
+
+  // The field's value under the pointer, named as the 3D view names a slice's.
+  const fieldLabel = useMemo(
+    () => value => `${depth} cm: ${valueTextOf(dataOption, value, depth)} (interpolated)`,
+    [dataOption, depth],
+  );
+  // The [lat, lng] of the active area's points, drawn over its field, which keep their own tooltips.
+  const shownPoints = useMemo(
+    () =>
+      (areas.find(a => a.id === activeAreaId)?.sensors ?? [])
+        .filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[dataOption] && s.geom['4326'])
+        .map(s => [s.geom['4326'].y, s.geom['4326'].x]),
+    [areas, activeAreaId, dataOption],
+  );
 
   return (
     <>
@@ -101,12 +118,17 @@ export function CatchmentLayers({
           ring => ring.map(([lng, lat]) => [lat, lng])
         );
         const isActive = area.id === activeAreaId;
+        // An interpolated layer's field over the season, under its points, by the project's method.
+        const field = isActive && hasZoomed && PROFILE_TYPE_FOR_DATA[dataOption] && isInterpolated(VARIABLE_FOR_LAYER[dataOption])
+          ? fieldImage(area, dataOption, depth, season, legend)
+          : null;
 
         return (
           <React.Fragment key={area.id}>
             <Polygon
               positions={positions}
-              pathOptions={areaPathOptions(areaColour(isActive, defaultColour))}
+              // Unfilled under a field, so the field shows in its own colours.
+              pathOptions={{ ...areaPathOptions(areaColour(isActive, defaultColour)), ...(field || !areaWash ? { fillOpacity: 0 } : {}) }}
               eventHandlers={{
                 add: e => e.target.bringToBack(),
                 click: () => !isActive && onAreaClick(area.id, true),
@@ -121,6 +143,15 @@ export function CatchmentLayers({
               )}
             </Polygon>
 
+            {field && <ImageOverlay key={field.url} url={field.url} bounds={field.bounds} pane="fieldPane" />}
+            {field && (
+              <FieldHover
+                valueAt={field.valueAt}
+                label={fieldLabel}
+                points={shownPoints}
+              />
+            )}
+
             {isActive && hasZoomed && PROFILE_TYPE_FOR_DATA[dataOption] &&
               area.sensors
                 .filter(s => s.profile_type === PROFILE_TYPE_FOR_DATA[dataOption])
@@ -130,12 +161,15 @@ export function CatchmentLayers({
                   const { x: lon, y: lat } = c;
 
                   const value = getSeasonalAt(sensor.id, VARIABLE_FOR_LAYER[dataOption], depth, season);
+                  // No marker where the season and depth shown hold no value, as the project's maps draw none.
+                  if (value == null) return null;
                   const clr = getColor(value);
                   const valueText = valueTextOf(dataOption, value, depth);
 
                   return (
+                    <React.Fragment key={sensor.id}>
+                    <CircleMarker center={[lat, lon]} pathOptions={markerEdgeOptions()} radius={MARKER_RADIUS} />
                     <CircleMarker
-                      key={sensor.id}
                       center={[lat, lon]}
                       pathOptions={markerPathOptions(clr)}
                       radius={MARKER_RADIUS}
@@ -147,6 +181,7 @@ export function CatchmentLayers({
                         {valueText}
                       </Tooltip>
                     </CircleMarker>
+                    </React.Fragment>
                   );
                 })
             }

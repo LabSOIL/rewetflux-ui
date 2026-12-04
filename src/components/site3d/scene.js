@@ -10,7 +10,7 @@ import { theme } from '../../theme';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_OUTER_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
+import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_FILL_PIXELS, MARKER_OUTER_PIXELS, MARKER_RADIUS, MARKER_STROKE_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
 import { getTowerIcon } from '../../data/tower';
 import { getTower } from '../../data';
 
@@ -42,9 +42,12 @@ const TURN_ICON =
   '<path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z" />';
 // Hovering picks at most this often, and never while the view is dragged.
 const PICK_MS = 100;
-// The position dots keep the 2D map's marker size on screen at every distance.
-const DOT_PIXELS = MARKER_OUTER_PIXELS;
+// The position dots keep the 2D map's marker size on screen at every distance: the coloured dot
+// its fill, inside a white ring and a dark edge, each a larger sphere seen from inside.
+const DOT_PIXELS = MARKER_FILL_PIXELS;
 const DOT_RADIUS = 1.1;
+const RING_SCALE = (MARKER_RADIUS + MARKER_STROKE_PIXELS / 2) / MARKER_FILL_PIXELS;
+const EDGE_SCALE = MARKER_OUTER_PIXELS / MARKER_FILL_PIXELS;
 // How near the pointer must come to a dot's edge, or to the tower's upright, to hover it, in pixels.
 const HOVER_PIXELS = 6;
 const TOWER_HOVER_PIXELS = 14;
@@ -253,7 +256,7 @@ export class SiteScene {
     this.requested = false;
     this.running = false;
     this.disposed = false;
-    // The materials the cross-section cuts: the basemap's always, the redox layers' only when asked.
+    // The materials the cross-section cuts: the basemap's always, the slices' only when asked.
     this.clippable = { basemap: [], layers: [] };
     this.disposables = [];
 
@@ -500,10 +503,22 @@ export class SiteScene {
 
   buildPositions(positions) {
     const geometry = new THREE.SphereGeometry(DOT_RADIUS, 16, 12);
+    // Drawn over the ground and the layers, edge, ring and dot in turn, as the 2D map draws its
+    // markers over the field, so no surface cuts into a marker.
+    const overlay = { depthTest: false, depthWrite: false };
+    const ring = this.track(new THREE.MeshBasicMaterial({ color: theme.markerRing, side: THREE.BackSide, ...overlay }), 'basemap');
+    const edge = this.track(new THREE.MeshBasicMaterial({ color: theme.markerEdge, side: THREE.BackSide, ...overlay }), 'basemap');
     this.dots = positions.map(({ id, name, x, y }) => {
       // Unlit, so a dot shows its legend colour as the 2D marker does.
-      const dot = new THREE.Mesh(geometry, this.track(new THREE.MeshBasicMaterial({ color: theme.white }), 'basemap'));
-      dot.position.set(x, this.terrain.heightAt(x, y) + DOT_RADIUS, -y);
+      const dot = new THREE.Mesh(geometry, this.track(new THREE.MeshBasicMaterial({ color: theme.white, ...overlay }), 'basemap'));
+      dot.renderOrder = 12;
+      for (const [material, scale, order] of [[ring, RING_SCALE, 11], [edge, EDGE_SCALE, 10]]) {
+        const shell = new THREE.Mesh(geometry, material);
+        shell.scale.setScalar(scale);
+        shell.renderOrder = order;
+        dot.add(shell);
+      }
+      dot.position.set(x, this.terrain.heightAt(x, y) + DOT_RADIUS * EDGE_SCALE, -y);
       dot.userData = { kind: 'position', name, id, ground: this.terrain.heightAt(x, y) };
       this.scene.add(dot);
       return dot;
@@ -512,21 +527,21 @@ export class SiteScene {
   }
 
   /**
-   * Colours the position dots by name: a hex for a value, null for none (the no-data colour), and
-   * white for a name left out, as when the variable has no colours. `shown`, a set of sensor ids,
-   * keeps only those dots, as the map draws markers only for the chosen variable's sensors.
+   * Colours the position dots by name: a hex for a value, and white for a name left out, as when
+   * the variable has no colours; a dot whose value is null, none in the season and depth shown, is
+   * hidden, as the map draws no marker for it. `shown`, a set of sensor ids, keeps only those dots,
+   * as the map draws markers only for the chosen variable's sensors.
    */
   setPositionColours(colours, shown = null) {
     for (const dot of this.dots) {
       const { name, id } = dot.userData;
-      dot.visible = !shown || shown.has(id);
-      const colour = name in colours ? (colours[name] ?? theme.noData) : theme.white;
-      dot.material.color.set(colour);
+      dot.visible = (!shown || shown.has(id)) && colours[name] !== null;
+      dot.material.color.set(name in colours ? (colours[name] ?? theme.white) : theme.white);
     }
     this.invalidate();
   }
 
-  /** Shows or hides the depth slices, their labels and the probes, which draw redox only. */
+  /** Shows or hides the depth slices, their labels and the probes, which draw the sliced variable only. */
   setLayersShown(shown) {
     this.layersShown = shown;
     this.probes.visible = shown;
@@ -600,7 +615,7 @@ export class SiteScene {
       const pixels = (DOT_RADIUS * viewport) / (2 * distance * Math.tan((FOV * Math.PI) / 360));
       const scale = DOT_PIXELS / pixels;
       dot.scale.setScalar(scale);
-      dot.position.y = dot.userData.ground + DOT_RADIUS * scale;
+      dot.position.y = dot.userData.ground + DOT_RADIUS * EDGE_SCALE * scale;
     }
   }
 
@@ -620,8 +635,8 @@ export class SiteScene {
       if (!dot.visible) continue;
       const at = screen(dot.position);
       if (!at) continue;
-      const gap = Math.hypot(at[0] - px, at[1] - py) - DOT_PIXELS;
-      if (gap <= HOVER_PIXELS && (!best || gap < best.gap)) best = { gap, hit: dot.userData, anchor: [at[0], at[1] - DOT_PIXELS + 1.5] };
+      const gap = Math.hypot(at[0] - px, at[1] - py) - MARKER_OUTER_PIXELS;
+      if (gap <= HOVER_PIXELS && (!best || gap < best.gap)) best = { gap, hit: dot.userData, anchor: [at[0], at[1] - MARKER_OUTER_PIXELS + 1.5] };
     }
     if (this.towerIcon?.visible) {
       const foot = screen(this.towerIcon.position);
@@ -670,7 +685,7 @@ export class SiteScene {
   applyMapLook() {
     const map = !this.layersShown;
     this.polygonFill.visible = map;
-    this.polygonFill.material.color.set(this.areaColour);
+    this.polygonFill.material.color.set(this.polygonFill.material.map ? theme.white : this.areaColour);
     this.outline.material.color.set(map ? this.areaColour : theme.white);
     for (const mesh of [this.surface, this.blockAround, this.around]) {
       const material = mesh?.material;
@@ -683,6 +698,35 @@ export class SiteScene {
       material.color.setScalar(map ? 0 : level);
       material.emissive.setScalar(map ? level : 0);
     }
+    this.invalidate();
+  }
+
+  /**
+   * The field of the variable shown, drawn in place of the polygon's wash while the scene stands in
+   * for the map, as the 2D map draws it under its points: RGBA pixels over `grid`, rows from the
+   * north, or null for the wash alone; `valueAt(x, y)` reads the field.
+   */
+  setGroundField(pixels, grid, valueAt = null) {
+    // Read on hover at a point in the scene's metres while the field shows.
+    this.groundValue = pixels ? valueAt : null;
+    const material = this.polygonFill.material;
+    material.map?.dispose();
+    material.map = pixels ? rowsTexture(pixels, grid.width, grid.height, true) : null;
+    material.opacity = pixels ? 1 : this.washOpacity();
+    material.needsUpdate = true;
+    this.applyMapLook();
+  }
+
+  // The polygon's wash, unless the basemap draws the site's own elevation there.
+  washOpacity() {
+    return this.washShown === false ? 0 : AREA_FILL_OPACITY;
+  }
+
+  /** Shows or hides the polygon's wash, as the 2D map does for a basemap that draws the site itself. */
+  setAreaWash(shown) {
+    this.washShown = shown;
+    const material = this.polygonFill.material;
+    if (!material.map) material.opacity = this.washOpacity();
     this.invalidate();
   }
 
@@ -958,7 +1002,7 @@ export class SiteScene {
    * The cross-section, or null for none: `{ cutAt, angle, offset }`. `cutAt(angle)` gives the cut
    * line at a direction in degrees, with the samples along the block and along the landscape,
    * `{ line, samples, landscape }`; `offset` is how far it lies from the polygon's centre, as a
-   * share of its reach. The basemap, terrain, redox layers and probes on the camera's side are cut away.
+   * share of its reach. The basemap, terrain, slices and probes on the camera's side are cut away.
    */
   setCut(cut) {
     this.cut = cut;
@@ -1600,8 +1644,9 @@ export class SiteScene {
       if ((hit.object.material.userData.peel ?? 1) < 0.5) continue;
       if (kind === 'ground' || kind === 'slice') {
         if (!insideRing([e, n], this.ring)) continue;
-        // The 2D map reads nothing off the ground, so neither does the scene while it stands in for it.
-        if (kind === 'ground' && !this.layersShown) return null;
+        // While the scene stands in for the 2D map, the ground reads as the map does: the field it
+        // shows, or nothing.
+        if (kind === 'ground' && !this.layersShown) return this.groundValue ? { kind: 'field', value: this.groundValue(e, n) } : null;
         if (kind === 'ground') return { kind, elevation: this.terrain.base + this.terrain.heightAt(e, n) };
         const depth = hit.object.userData.depth;
         return { kind, depth, value: this.fields[DEPTHS.indexOf(depth)]?.(e, n) };

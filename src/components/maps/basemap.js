@@ -1,3 +1,5 @@
+import { getSiteElevation } from '../../data/terrain';
+
 const WMTS_BASE = 'https://wmts20.geo.admin.ch/1.0.0';
 const SWISSTOPO_ATTRIBUTION = '&copy; <a href="https://www.swisstopo.admin.ch/">swisstopo</a>';
 
@@ -8,11 +10,28 @@ const SWISSTOPO_ATTRIBUTION = '&copy; <a href="https://www.swisstopo.admin.ch/">
 export const SWITZERLAND_BOUNDS = [[45.398181, 5.140242], [48.230651, 11.47757]];
 
 /**
+ * The site's elevation inside its outline, from the 0.5 m elevation model at its own resolution:
+ * the image's URL and the [[south, west], [north, east]] it covers.
+ */
+export const SITE_ELEVATION = getSiteElevation();
+
+/**
  * The map's background layers, one of which is always shown, in the order the chooser lists them.
  * `maxNativeZoom` is the deepest level the layer's EPSG:3857 tile matrix set holds, from the WMTS
- * capabilities.
+ * capabilities. Terrain is the shaded relief of the same elevation model the site's image comes
+ * from, darkened to `brightness` so the site's elevation, drawn over it, stands out.
  */
 export const BASEMAP_LAYERS = [
+  {
+    id: 'terrain',
+    name: 'Terrain',
+    url: `${WMTS_BASE}/ch.swisstopo.swissalti3d-reliefschattierung/default/current/3857/{z}/{x}/{y}.png`,
+    attribution: SWISSTOPO_ATTRIBUTION,
+    opacity: 1,
+    brightness: 0.55,
+    maxNativeZoom: 18,
+    site: SITE_ELEVATION,
+  },
   {
     id: 'topo',
     name: 'Topo',
@@ -31,7 +50,7 @@ export const BASEMAP_LAYERS = [
   },
 ];
 
-export const DEFAULT_BASEMAP_ID = 'aerial';
+export const DEFAULT_BASEMAP_ID = 'terrain';
 
 /** The map's deepest zoom: the deepest native zoom of any of the layers. */
 export const MAX_ZOOM = Math.max(...BASEMAP_LAYERS.map(layer => layer.maxNativeZoom));

@@ -51,11 +51,11 @@ export function createDataSource(document) {
   // A variable's value at a location over a season, at an option, or null without one.
   const seasonalAt = (id, variable, option, season) => values.get(valueKey(id, variable, option, season)) ?? null;
 
-  // Each location with a redox value in the season, as mV by depth in cm.
-  const seasonalRedoxProfiles = season => {
-    const depths = [...(options.get('redox') ?? [])];
+  // Each location with a value of a variable in the season, by depth in cm.
+  const seasonalProfiles = (variable, season) => {
+    const depths = [...(options.get(variable) ?? [])];
     return sensors.flatMap(sensor => {
-      const byDepth = depths.map(depth => [depth, seasonalAt(sensor.id, 'redox', depth, season)]);
+      const byDepth = depths.map(depth => [depth, seasonalAt(sensor.id, variable, depth, season)]);
       if (!byDepth.some(([, value]) => value != null)) return [];
       return [{ id: sensor.id, name: sensor.name, geom: sensor.geom, values: Object.fromEntries(byDepth) }];
     });
@@ -82,7 +82,8 @@ export function createDataSource(document) {
     // The keys of the seasons with a value of a variable, at an option or, without one, at any.
     getSeasonsWithData: (variable, option = null) =>
       SEASONS.map(({ key }) => key).filter(key => seasons.has(`${variable}|${option ?? ''}|${key}`)),
-    getSeasonalRedoxProfiles: seasonalRedoxProfiles,
+    // Each location with a value of a variable in a season, by depth: { id, name, geom, values }.
+    getSeasonalProfiles: seasonalProfiles,
     // The options (depths in cm, or chamber settings) a variable has values at, in the order first given.
     getOptions: variable => [...(options.get(variable) ?? [])],
   };
@@ -94,10 +95,26 @@ export const getArea = source.getArea;
 export const getTower = source.getTower;
 export const getSeasonalAt = source.getSeasonalAt;
 export const getSeasonsWithData = source.getSeasonsWithData;
-export const getSeasonalRedoxProfiles = source.getSeasonalRedoxProfiles;
+export const getSeasonalProfiles = source.getSeasonalProfiles;
 export const getOptions = source.getOptions;
+
 /** The depths in cm the data holds redox values at, shallowest first. */
 export const REDOX_DEPTHS = source
   .getOptions('redox')
+  .map(Number)
+  .sort((a, b) => a - b);
+
+/**
+ * The one variable the site interpolates and the 3D view draws as slices at its depths: soil
+ * moisture, the variable the project maps by its own method. Every other variable shows as points.
+ */
+export const SLICE_VARIABLE = 'moisture';
+
+/** Whether the site draws a variable's interpolated field, in 2D and in 3D. */
+export const isInterpolated = variable => variable === SLICE_VARIABLE;
+
+/** The depths in cm the data holds values of the sliced variable at, shallowest first. */
+export const SLICE_DEPTHS = source
+  .getOptions(SLICE_VARIABLE)
   .map(Number)
   .sort((a, b) => a - b);

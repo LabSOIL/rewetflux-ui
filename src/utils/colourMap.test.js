@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import chroma from 'chroma-js';
-import { colormap, getColorScale, getPalette, positionColour, valueText, variableLegend } from './colourMap';
+import { colormap, getColorScale, getPalette, legendLabel, positionColour, valueText, variableLegend } from './colourMap';
 
 describe('colormap', () => {
   it('returns null for a value that is not finite', () => {
@@ -25,7 +25,9 @@ describe('variableLegend', () => {
 
   it('rounds the range of temperature and moisture outwards, and takes redox as given', () => {
     const t = variableLegend('Temperature', { values: [2.4, 9.1, 5] });
-    expect([t.minVal, t.maxVal]).toEqual([2, 10]);
+    expect([t.minVal, t.maxVal]).toEqual([2.4, 9.1]);
+    const one = variableLegend('Moisture', { values: [84.2] });
+    expect([one.minVal, one.maxVal]).toEqual([83.7, 84.7]);
     const r = variableLegend('Redox', { redoxMin: -50.5, redoxMax: 400.2 });
     expect([r.minVal, r.maxVal]).toEqual([-50.5, 400.2]);
   });
@@ -61,5 +63,14 @@ describe('valueText', () => {
     expect(valueText('Moisture', 31.41, 5)).toBe('31.4 %');
     expect(valueText('Redox', 120.04, 15)).toBe('120.0 mV at 15 cm');
     expect(valueText('Redox', null, 15)).toBe('No data');
+  });
+});
+
+describe('legendLabel', () => {
+  it('gives whole numbers over a wide span and decimals over a narrow one', () => {
+    expect(legendLabel(412.4, -150, 412.4)).toBe('412');
+    expect(legendLabel(89.91, 82.06, 89.91)).toBe('89.9');
+    expect(legendLabel(4.567, 4.2, 5.1)).toBe('4.57');
+    expect(legendLabel(9.1, 2.4, 9.1)).toBe('9.1');
   });
 });

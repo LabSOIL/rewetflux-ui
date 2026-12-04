@@ -1,12 +1,12 @@
 import { CircleMarker, MapContainer, Polygon, TileLayer } from 'react-leaflet';
-import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, tileOptions } from '../components/maps/basemap';
+import { BASEMAP_LAYERS, tileOptions } from '../components/maps/basemap';
 import { getArea } from '../data';
 import { siteView } from '../utils/siteView';
 import { theme } from '../theme';
 
 const AREA = getArea();
 const SITE = siteView(AREA.geom);
-const BASEMAP = BASEMAP_LAYERS.find(layer => layer.id === DEFAULT_BASEMAP_ID);
+const BASEMAP = BASEMAP_LAYERS.find(layer => layer.id === 'aerial');
 
 // One marker per position: a sensor appears once for each of its profile types.
 const POSITIONS = [...new Map(AREA.sensors.map(s => [s.id, s.geom['4326']])).values()];

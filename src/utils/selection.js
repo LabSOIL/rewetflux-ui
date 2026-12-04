@@ -11,6 +11,9 @@ export const VARIABLES = [
 
 export const FLUX_SETTINGS = ['uncovered', 'covered'];
 
+/** The variables the data holds a value of in some season, in the panel's order: the only ones offered. */
+export const variablesWithData = (seasonsOf = () => []) => VARIABLES.filter(v => seasonsOf(v.key).length > 0);
+
 /**
  * The options a variable offers: { kind: 'depth' | 'setting', values }. A flux offers both chamber
  * settings; any other variable the depths in cm it has values at, shallowest first, from `optionsOf`

@@ -1,3 +1,5 @@
+import { mercator } from './geo';
+
 const TILE = 256;
 const WORLD = 2 * Math.PI * 6378137;
 
@@ -60,12 +62,25 @@ export async function basemapCanvas(layers, [x0, y0, x1, y1], zoom, blank) {
         wanted.push(loadImage(url).then(image => ({ image, tx, ty })));
       }
     }
-    // Each layer at its own opacity over the blank, as the map's tile layers draw over its underlay.
+    // Each layer at its own opacity and brightness over the blank, as the map's tile layers draw over its underlay.
     context.globalAlpha = layer.opacity ?? 1;
+    context.filter = layer.brightness == null ? 'none' : `brightness(${layer.brightness})`;
     for (const { image, tx, ty } of await Promise.all(wanted)) {
-      if (image) context.drawImage(image, tx * size - left, ty * size - top, size, size);
+      // Whole-pixel edges, each tile meeting the next, so no seam shows between them.
+      const x = Math.round(tx * size - left);
+      const y = Math.round(ty * size - top);
+      if (image) context.drawImage(image, x, y, Math.round((tx + 1) * size - left) - x, Math.round((ty + 1) * size - top) - y);
+    }
+    context.filter = 'none';
+    context.globalAlpha = 1;
+    // The site's own image over the layer, on the bounds it covers.
+    if (layer.site) {
+      const image = await loadImage(layer.site.url);
+      const [[south, west], [north, east]] = layer.site.bounds;
+      const [sx0, sy0] = mercator(west, south);
+      const [sx1, sy1] = mercator(east, north);
+      if (image) context.drawImage(image, pixel(sx0) - left, pixel(-sy1) - top, pixel(sx1) - pixel(sx0), pixel(-sy0) - pixel(-sy1));
     }
   }
-  context.globalAlpha = 1;
   return canvas;
 }

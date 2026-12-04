@@ -42,31 +42,32 @@ describe('App', () => {
     expect(container.querySelector('[data-section]')).toBeNull();
   });
 
-  it('renders a Variable button, a 3D layers button, a depth gauge for the redox depths held, and an Info button', () => {
+  it('renders a Variable button, a 3D layers button, a depth gauge for the moisture depths held, and an Info button', () => {
     const rail = container.querySelector('.side-panel');
     const top = [...rail.querySelectorAll('.button-group.top button')];
-    expect(top.map(b => b.querySelector('.current-selection').textContent)).toEqual(['Redox', 'Off']);
+    expect(top.map(b => b.querySelector('.current-selection').textContent)).toEqual(['Moisture', 'Off']);
     expect(top[1].textContent).toContain('3D layers');
     expect(top[1].getAttribute('aria-pressed')).toBe('false');
-    const gauge = rail.querySelector('[aria-label="Depth below surface"]');
-    expect(gauge == null).toBe(getOptions('redox').length === 0);
+    const stops = [...rail.querySelectorAll('[aria-label="Depth below surface"] [role="radio"]')];
+    expect(stops.map(stop => stop.getAttribute('aria-label'))).toEqual(
+      getOptions('moisture').sort((a, b) => a - b).map(d => `${d} cm`),
+    );
     const bottom = [...rail.querySelectorAll('.button-group.bottom button')];
     expect(bottom.map(b => b.textContent)).toEqual(['Info']);
   });
 
-  // The season the map opens on, and the redox depth it shows: from the built-in data.
-  const opening = openingSeason(getSeasonsWithData('redox'));
+  // The season the map opens on, and the moisture depth it shows: from the built-in data.
+  const opening = openingSeason(getSeasonsWithData('moisture'));
   const openingLabel = opening.charAt(0).toUpperCase() + opening.slice(1);
-  const redox = getArea().sensors.filter(s => s.profile_type === 'redox');
-  const shallowest = getOptions('redox').sort((a, b) => a - b)[0];
+  const loggers = getArea().sensors.filter(s => s.profile_type === 'tms');
+  const shallowest = getOptions('moisture').sort((a, b) => a - b)[0];
 
-  it('draws each redox location as a marker, coloured where it has a value in the season shown', async () => {
-    const inOpening = redox.filter(s => getSeasonalAt(s.id, 'redox', shallowest, opening) != null);
+  it('draws a marker only for each moisture location with a value in the season and depth shown', async () => {
+    const inOpening = loggers.filter(s => getSeasonalAt(s.id, 'moisture', shallowest, opening) != null);
     const markers = () => [...container.querySelectorAll('.leaflet-overlay-pane path[fill-opacity="1"]')];
-    await vi.waitFor(() => expect(markers()).toHaveLength(redox.length));
-    const valued = markers().filter(p => p.getAttribute('fill') !== '#000000');
-    expect(redox.length).toBeGreaterThan(0);
-    expect(valued).toHaveLength(inOpening.length);
+    expect(inOpening.length).toBeGreaterThan(0);
+    expect(inOpening.length).toBeLessThan(loggers.length);
+    await vi.waitFor(() => expect(markers()).toHaveLength(inOpening.length));
   });
 
   const railButton = label =>
@@ -77,25 +78,29 @@ describe('App', () => {
   it('opens a popup with a chip per variable, and a pick changes the selection and closes the popup', async () => {
     expect(container.querySelector('.popup')).toBeNull();
     await act(async () => railButton('Variable').click());
-    expect(chips()).toEqual(['CO\u2082 flux', 'CH\u2084 flux', 'Redox', 'Temperature', 'Moisture']);
-    await act(async () => pickChip('Moisture'));
+    expect(chips()).toEqual(['Redox', 'Temperature', 'Moisture']);
+    await act(async () => pickChip('Temperature'));
     expect(container.querySelector('.popup')).toBeNull();
-    expect(railButton('Variable').querySelector('.current-selection').textContent).toBe('Moisture');
+    expect(railButton('Variable').querySelector('.current-selection').textContent).toBe('Temperature');
     const stops = () => [...container.querySelectorAll('[aria-label="Depth below surface"] [role="radio"]')];
-    const depths = getOptions('moisture').sort((a, b) => a - b);
+    const depths = getOptions('temperature').sort((a, b) => a - b);
     expect(stops().map(stop => stop.getAttribute('aria-label'))).toEqual(depths.map(d => `${d} cm`));
   });
 
-  it('offers the chamber settings as rail buttons for a flux', async () => {
+  it('offers no variable the built-in data holds no value of', async () => {
     await act(async () => railButton('Variable').click());
-    await act(async () => pickChip('CO\u2082 flux'));
-    expect([...container.querySelectorAll('.setting-buttons button')].map(b => b.textContent)).toEqual([
-      'Uncovered',
-      'Covered',
-    ]);
+    const withData = ['co2', 'ch4', 'redox', 'temperature', 'moisture'].filter(v => getSeasonsWithData(v).length > 0);
+    expect(chips()).toHaveLength(withData.length);
   });
 
-  it('opens the bottom bar on the first season with a redox value and keeps it when the layer changes', async () => {
+  it('lists in the info panel only the measures the map shows', async () => {
+    await act(async () => railButton('Info').click());
+    const names = [...container.querySelectorAll('.popup .about-body p strong')].map(el => el.textContent);
+    expect(names).toEqual(['Redox potential', 'Temperature and moisture']);
+    await act(async () => railButton('Info').click());
+  });
+
+  it('opens the bottom bar on the first season with a moisture value and keeps it when the layer changes', async () => {
     const season = () => container.querySelector('.bottom-bar input[type="range"]').getAttribute('aria-valuetext').split(',')[0];
     expect(season()).toBe(openingLabel);
     await act(async () => railButton('Variable').click());
@@ -145,7 +150,7 @@ describe('SidePanel with nothing chosen', () => {
     });
     expect(note()).toBe('Select a variable');
     await act(async () => container.querySelector('.button-group.top button').click());
-    await act(async () => [...container.querySelectorAll('.popup .MuiChip-root')].find(c => c.textContent === 'Redox').click());
+    await act(async () => [...container.querySelectorAll('.popup .MuiChip-root')].find(c => c.textContent === 'Moisture').click());
     expect(note()).toBeUndefined();
     act(() => root.unmount());
     container.remove();
