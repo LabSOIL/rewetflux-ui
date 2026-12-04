@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   colourLookup,
   crossSection,
+  ringSection,
   hexChannels,
   depthField,
   paintField,
@@ -125,5 +126,30 @@ describe('crossSection', () => {
 
   it('marks the samples inside the ring', () => {
     expect(samples.map(s => s.inside)).toEqual([false, false, true, true, true, false, false]);
+  });
+});
+
+describe('ringSection', () => {
+  const section = ringSection({
+    from: [-60, 0],
+    to: [40, 0],
+    count: 5,
+    heightAt: x => x,
+    fields: [(x, y) => x + y],
+    ring: SQUARE,
+  });
+
+  it('samples only the stretch of the line inside the ring, its distances from where it enters', () => {
+    expect(section.map(s => Math.round(s.x))).toEqual([-20, -10, 0, 10, 20]);
+    expect(section[0].distance).toBe(0);
+    expect(section[4].distance).toBeCloseTo(40, 3);
+  });
+
+  it('keeps every sample inside the ring, so the layers run its whole length', () => {
+    expect(section.every(s => s.inside)).toBe(true);
+  });
+
+  it('is null for a line that misses the ring', () => {
+    expect(ringSection({ from: [-60, 30], to: [60, 30], count: 5, heightAt: () => 0, fields: [], ring: SQUARE })).toBeNull();
   });
 });

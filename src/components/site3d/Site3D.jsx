@@ -18,6 +18,7 @@ import {
   paintField,
   readingRange,
   ringCoverage,
+  ringSection,
 } from './fields';
 import { positionDots } from './dots';
 import { cutLine, ringCentre } from './geo';
@@ -344,8 +345,9 @@ export default function Site3D({ areaColour }) {
     [layer, option],
   );
 
-  // The cut line at a direction in degrees, with the samples along the block for the layers' face
-  // and the profile, and along the whole surroundings for the landscape's face.
+  // The cut line at a direction in degrees, with the samples along the block for the layers' face,
+  // across the polygon alone for the profile, so its layers fill the panel's width wherever the cut
+  // lies, and along the whole surroundings for the landscape's face.
   const cutAt = useMemo(() => {
     const { halfWidth, halfHeight } = model.terrain.frame;
     const { offset: [oe, on], halfWidth: aw, halfHeight: ah } = model.landscape;
@@ -353,16 +355,18 @@ export default function Site3D({ areaColour }) {
       const line = cutLine(model.centre, angle, cut.offset * model.reach, halfWidth, halfHeight);
       if (!line) return { line };
       const long = cutLine([model.centre[0] - oe, model.centre[1] - on], angle, cut.offset * model.reach, aw, ah);
+      const along = {
+        from: line.from,
+        to: line.to,
+        count: CUT_SAMPLES,
+        heightAt: model.terrain.heightAt,
+        fields: rasters?.fields ?? [],
+        ring: model.ring,
+      };
       return {
         line,
-        samples: crossSection({
-          from: line.from,
-          to: line.to,
-          count: CUT_SAMPLES,
-          heightAt: model.terrain.heightAt,
-          fields: rasters?.fields ?? [],
-          ring: model.ring,
-        }),
+        samples: crossSection(along),
+        profile: ringSection(along),
         landscape:
           long &&
           crossSection({

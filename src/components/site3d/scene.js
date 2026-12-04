@@ -1062,7 +1062,7 @@ export class SiteScene {
   /**
    * The cross-section, or null for none: `{ cutAt, angle, offset }`. `cutAt(angle)` gives the cut
    * line at a direction in degrees, with the samples along the block and along the landscape,
-   * `{ line, samples, landscape }`; `offset` is how far it lies from the polygon's centre, as a
+   * `{ line, samples, profile, landscape }`, `profile` the samples across the polygon alone; `offset` is how far it lies from the polygon's centre, as a
    * share of its reach. The basemap, terrain, slices and probes on the camera's side are cut away.
    */
   setCut(cut) {
@@ -1105,8 +1105,8 @@ export class SiteScene {
   // The cut: the plane, its handles, the layers' cut face and the landscape's, and the profile.
   buildCut() {
     this.clearCut();
-    const { line, samples, landscape } = this.cut.cutAt(this.cut.angle);
-    this.onCutSamples?.(line ? samples : null);
+    const { line, samples, profile, landscape } = this.cut.cutAt(this.cut.angle);
+    this.onCutSamples?.(line ? profile : null);
     if (!line) return;
     this.placePlane(line);
     this.placeHandles(line);

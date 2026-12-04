@@ -1,5 +1,5 @@
 import { siteField } from '../../utils/gaussianMap';
-import { insideRing } from './geo';
+import { insideRing, ringSpan } from './geo';
 
 /**
  * The field at one depth, by the project's own interpolation (utils/gaussianMap) through the probes'
@@ -101,4 +101,21 @@ export function crossSection({ from, to, count, heightAt, fields, ring }) {
       values: fields.map(field => field(x, y)),
     };
   });
+}
+
+// How far inside the ring's crossings the stretch starts and ends, as a share of it, so its end
+// samples fall inside the ring rather than on its edge.
+const RING_INSET = 1e-6;
+
+/**
+ * The cross-section of the stretch of the line from `from` to `to` that lies across the ring,
+ * from where it first enters to where it last leaves, at `count` points with distances from the
+ * entry; null when the line misses the ring.
+ */
+export function ringSection({ from, to, count, heightAt, fields, ring }) {
+  const span = ringSpan(ring, from, to);
+  if (!span) return null;
+  const inset = (span[1] - span[0]) * RING_INSET;
+  const at = t => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+  return crossSection({ from: at(span[0] + inset), to: at(span[1] - inset), count, heightAt, fields, ring });
 }
