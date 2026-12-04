@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// A pointer that only passes over the trigger on its way elsewhere opens nothing.
-export const OPEN_MS = 120;
 // A pointer that strays off the popup, or wanders on its way to it, has this long to come back.
 export const CLOSE_MS = 400;
 
@@ -34,7 +32,7 @@ const point = event => ({ x: event.clientX, y: event.clientY });
 const byMouse = event => event.pointerType === 'mouse';
 
 /**
- * A popup that a mouse opens by resting on its trigger and that a click (or a tap, or a key)
+ * A popup that a mouse opens as soon as it is on its trigger and that a click (or a tap, or a key)
  * pins open. A hovered popup closes once the pointer has been off both trigger and popup for
  * CLOSE_MS, and moving through the safe area towards the popup keeps restarting that wait. A
  * pinned popup stays until the trigger is pressed again, Escape is pressed, or something
@@ -44,16 +42,14 @@ export function useHoverPopup({ onOpen } = {}) {
   const [state, setState] = useState('closed'); // 'closed' | 'hovered' | 'pinned'
   const trigger = useRef(null);
   const popup = useRef(null);
-  const openTimer = useRef(null);
   const closeTimer = useRef(null);
   const leftAt = useRef(null);
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;
 
   const clearTimers = () => {
-    clearTimeout(openTimer.current);
     clearTimeout(closeTimer.current);
-    openTimer.current = closeTimer.current = null;
+    closeTimer.current = null;
   };
 
   const show = useCallback(next => {
@@ -83,19 +79,11 @@ export function useHoverPopup({ onOpen } = {}) {
     if (!byMouse(event)) return;
     clearTimeout(closeTimer.current);
     leftAt.current = null;
-    if (state === 'closed' && !openTimer.current) {
-      openTimer.current = setTimeout(() => {
-        openTimer.current = null;
-        show('hovered');
-      }, OPEN_MS);
-    }
+    if (state === 'closed') show('hovered');
   };
 
   const leave = from => event => {
-    if (!byMouse(event)) return;
-    clearTimeout(openTimer.current);
-    openTimer.current = null;
-    if (state !== 'hovered') return;
+    if (!byMouse(event) || state !== 'hovered') return;
     leftAt.current = from === 'trigger' ? point(event) : null;
     closeLater();
   };

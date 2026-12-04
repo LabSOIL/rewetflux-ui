@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SidePanel from './SidePanel';
 import { SelectionProvider, useSelection } from '../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, ViewProvider, useView } from '../contexts/ViewContext';
-import { CLOSE_MS, OPEN_MS } from '../utils/hoverPopup';
+import { CLOSE_MS } from '../utils/hoverPopup';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -174,7 +174,6 @@ describe('SidePanel 3D layers', () => {
       await act(async () => {
         trigger.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       });
-      await act(async () => vi.advanceTimersByTime(OPEN_MS));
       const redox = [...container.querySelectorAll('.popup *')].find(el => el.children.length === 0 && el.textContent === 'Redox');
       await act(async () => redox.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     } finally {
@@ -272,15 +271,8 @@ describe('SidePanel variable popup', () => {
     vi.useRealTimers();
   });
 
-  it('opens when the mouse rests on the button, not when it only passes over', async () => {
+  it('opens as soon as the mouse is on the button', async () => {
     await over(trigger());
-    await wait(OPEN_MS - 20);
-    await out(trigger());
-    await wait(OPEN_MS);
-    expect(popup()).toBeNull();
-
-    await over(trigger());
-    await wait(OPEN_MS);
     expect(popup()).not.toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
     expect(trigger().classList.contains('active')).toBe(true);
@@ -288,7 +280,6 @@ describe('SidePanel variable popup', () => {
 
   it('stays open while the mouse strays off it for less than the grace period, and closes after', async () => {
     await over(trigger());
-    await wait(OPEN_MS);
     await out(trigger(), { x: 20, y: 300 });
     await wait(CLOSE_MS - 50);
     await over(popup());
@@ -302,7 +293,6 @@ describe('SidePanel variable popup', () => {
 
   it('keeps waiting while the mouse moves through the safe area towards the popup', async () => {
     await over(trigger());
-    await wait(OPEN_MS);
     popup().getBoundingClientRect = () => ({ left: 100, right: 500, top: 10, bottom: 300 });
     await out(trigger(), { x: 40, y: 60 });
     for (let step = 1; step <= 4; step += 1) {
@@ -317,7 +307,6 @@ describe('SidePanel variable popup', () => {
 
   it('pins open on a click, even once hovered open, until clicked again', async () => {
     await over(trigger());
-    await wait(OPEN_MS);
     await click(trigger());
     await out(trigger());
     await wait(CLOSE_MS * 2);
@@ -328,7 +317,6 @@ describe('SidePanel variable popup', () => {
 
   it('opens on a tap and ignores touch as hover, closing on a press outside or Escape', async () => {
     await over(trigger(), { kind: 'touch' });
-    await wait(OPEN_MS);
     expect(popup()).toBeNull();
     await click(trigger());
     expect(popup()).not.toBeNull();
@@ -347,7 +335,6 @@ describe('SidePanel variable popup', () => {
 
   it('selects a variable from the hovered popup and closes it', async () => {
     await over(trigger());
-    await wait(OPEN_MS);
     const chip = [...popup().querySelectorAll('.MuiChip-root')].find(c => c.textContent !== 'Redox');
     await click(chip);
     expect(container.querySelector('[data-testid="variable"]').textContent).not.toBe('redox');
@@ -359,7 +346,6 @@ describe('SidePanel variable popup', () => {
     await click(infoButton);
     expect(info()).not.toBeNull();
     await over(trigger());
-    await wait(OPEN_MS);
     expect(info()).toBeNull();
     expect(popup()).not.toBeNull();
     await click(infoButton);
