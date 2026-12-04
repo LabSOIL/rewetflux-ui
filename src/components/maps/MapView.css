@@ -19,8 +19,8 @@
 }
 
 /* The view controls, the same over the map and the 3D scene: zoom at the bottom right, as tall as
-   the season bar beside it (30px to 101px up), and Reset view above, level with the
-   basemap switcher (115px up) */
+   the season bar beside it (87px, from 30px to 117px up), and Reset view above, level with the
+   basemap switcher (131px up) */
 .view-controls {
     position: absolute;
     right: 10px;
@@ -41,6 +41,13 @@
 .view-controls-zoom {
     display: flex;
     flex-direction: column;
+    height: 87px;
+}
+
+.view-controls-zoom button {
+    flex: 1;
+    box-sizing: border-box;
+    height: auto;
 }
 
 .view-controls button {
@@ -160,16 +167,25 @@
     font-size: var(--font-size-small);
 }
 
-/* The basemap switcher: at the bottom left, 115px up, clear of the season bar,
-   over the 3D scene as well as the map; a thumbnail of the layer it switches to, named across its foot */
+/* The basemap switcher: at the bottom left, 131px up, clear of the season bar, over the 3D scene
+   as well as the map. The tile of the base in use, the others folded behind it, sliding out to its
+   right in turn when it opens and back in when it closes. */
 .map-basemap {
+    --tile: 72px;
+    --tile-gap: 8px;
     position: absolute;
     left: 10px;
-    bottom: 115px;
+    bottom: 131px;
     z-index: 1000;
+    width: var(--tile);
+    height: var(--tile);
+}
+
+.map-basemap-tile {
+    position: relative;
     box-sizing: border-box;
-    width: 72px;
-    height: 72px;
+    width: var(--tile);
+    height: var(--tile);
     padding: 0;
     overflow: hidden;
     border: 2px solid var(--white);
@@ -180,13 +196,60 @@
     cursor: pointer;
 }
 
-.map-basemap:hover {
+.map-basemap-current {
+    z-index: 1;
+}
+
+.map-basemap-tile:hover,
+.map-basemap.open .map-basemap-current {
     border-color: var(--accent-text);
 }
 
-.map-basemap:focus-visible {
+.map-basemap-tile:focus-visible {
     outline: 2px solid var(--accent-text);
     outline-offset: 2px;
+}
+
+/* Reaches back under the tile in use, so the pointer crosses no gap on its way out to them */
+.map-basemap-options {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    gap: var(--tile-gap);
+    padding-left: calc(var(--tile) + var(--tile-gap));
+    pointer-events: none;
+}
+
+.map-basemap-option {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--fold) * (var(--tile) + var(--tile-gap)))) scale(0.85);
+    visibility: hidden;
+    transition:
+        transform 140ms cubic-bezier(0.4, 0, 1, 1),
+        opacity 100ms linear,
+        visibility 0s linear 140ms;
+}
+
+.map-basemap.open .map-basemap-options {
+    pointer-events: auto;
+}
+
+.map-basemap.open .map-basemap-option {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition:
+        transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.15) calc((var(--fold) - 1) * 30ms),
+        opacity 120ms linear calc((var(--fold) - 1) * 30ms),
+        visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .map-basemap-option,
+    .map-basemap.open .map-basemap-option {
+        transition: none;
+    }
 }
 
 .map-basemap-thumbnail {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ImageOverlay, Pane, TileLayer } from 'react-leaflet';
 import { getArea } from '../../data';
+import { useHoverPopup } from '../../utils/hoverPopup';
 import { mercator } from '../site3d/geo';
 import { BASEMAP_LAYERS, DEFAULT_BASEMAP_ID, baseLayers, thumbnailTiles, tileOptions } from './basemap';
 
@@ -52,23 +53,53 @@ export const BaseLayers = ({ baseId, variableShown }) => (
     </>
 );
 
+/** A basemap's tile: its thumbnail over the site, named across its foot. */
+const BaseTile = ({ layer }) => (
+    <>
+        <span className="map-basemap-thumbnail" style={THUMBNAILS[layer.id]} aria-hidden="true" />
+        <span className="map-basemap-name">{layer.name}</span>
+    </>
+);
+
 /**
- * The basemap switcher: a thumbnail of the layer it switches to, over the site, with that layer's
- * name; pressing it shows that layer. With more than two bases it steps through them in turn.
+ * The basemap switcher: the tile of the base in use, with the other bases folded behind it. They
+ * fold out to its right as soon as a mouse is on it, or on a tap or a key, and stay out while the
+ * pointer strays briefly; choosing one shows it and folds them back.
  */
 export function BaseSwitcher({ baseId, onBase }) {
-    const at = BASEMAP_LAYERS.findIndex(layer => layer.id === baseId);
-    const next = BASEMAP_LAYERS[(at + 1) % BASEMAP_LAYERS.length];
+    const popup = useHoverPopup();
+    const current = BASEMAP_LAYERS.find(layer => layer.id === baseId) ?? BASEMAP_LAYERS[0];
+    const others = BASEMAP_LAYERS.filter(layer => layer !== current);
     return (
-        <button
-            type="button"
-            className="map-basemap"
-            onClick={() => onBase(next.id)}
-            aria-label={`${next.name} basemap`}
-            title={`Show the ${next.name} basemap`}
-        >
-            <span className="map-basemap-thumbnail" style={THUMBNAILS[next.id]} aria-hidden="true" />
-            <span className="map-basemap-name">{next.name}</span>
-        </button>
+        <div className={`map-basemap${popup.open ? ' open' : ''}`}>
+            <button
+                type="button"
+                {...popup.triggerProps}
+                className="map-basemap-tile map-basemap-current"
+                aria-label={`Basemap: ${current.name}`}
+                title="Choose the basemap"
+            >
+                <BaseTile layer={current} />
+            </button>
+            <div {...popup.popupProps} className="map-basemap-options" role="group" aria-label="Basemaps" aria-hidden={!popup.open}>
+                {others.map((layer, i) => (
+                    <button
+                        key={layer.id}
+                        type="button"
+                        className="map-basemap-tile map-basemap-option"
+                        style={{ '--fold': i + 1 }}
+                        tabIndex={popup.open ? 0 : -1}
+                        onClick={() => {
+                            onBase(layer.id);
+                            popup.close();
+                        }}
+                        aria-label={`${layer.name} basemap`}
+                        title={`Show the ${layer.name} basemap`}
+                    >
+                        <BaseTile layer={layer} />
+                    </button>
+                ))}
+            </div>
+        </div>
     );
 }

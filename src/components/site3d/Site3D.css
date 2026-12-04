@@ -146,7 +146,7 @@
     z-index: 2;
     box-sizing: border-box;
     /* Clear of the view controls at the bottom right, scrolling inside when taller */
-    max-height: calc(100% - 187px);
+    max-height: calc(100% - 204px);
     overflow-y: auto;
     font-size: var(--font-size);
 }
@@ -165,11 +165,11 @@
     pointer-events: none;
 }
 
-/* At the left of the map, over the basemap switcher (115px up and 72px tall) */
+/* At the left of the map, over the basemap switcher (131px up and 72px tall) */
 .site3d-profile {
     position: absolute;
     left: 10px;
-    bottom: 197px;
+    bottom: 213px;
     z-index: 2;
     padding: 8px 10px 4px;
     border-radius: var(--radius);

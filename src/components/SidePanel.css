@@ -175,10 +175,10 @@
     width: 11px;
 }
 
-/* Above the season bar: the bar's top is 101px up from the bottom of the window */
+/* Above the season bar: the bar's top is 117px up from the bottom of the window */
 .popup.popup-bottom {
     top: auto;
-    bottom: 115px;
+    bottom: 131px;
 }
 
 /* Above the scale bar, when the season bar is not showing */
@@ -240,7 +240,7 @@
 
 /* The panel keeps a 10px gap below the window top, so its height is the window less its anchor and that gap */
 .popup.info-popup.popup-bottom {
-    max-height: calc(100vh - 125px);
+    max-height: calc(100vh - 141px);
 }
 
 .popup.info-popup.popup-bottom-no-timeline {

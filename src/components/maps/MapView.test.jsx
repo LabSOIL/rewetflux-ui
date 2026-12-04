@@ -76,16 +76,40 @@ describe('MapView', () => {
   });
 
   const switcher = () => container.querySelector('.map-view > .map-basemap');
-  const thumbnail = () => switcher().querySelector('.map-basemap-thumbnail').style.backgroundImage;
+  const current = () => switcher().querySelector('.map-basemap-current');
+  const options = () => [...switcher().querySelectorAll('.map-basemap-option')];
+  const names = () => options().map(b => b.textContent.trim());
+  const thumbnail = el => el.querySelector('.map-basemap-thumbnail').style.backgroundImage;
+  const pointer = (el, type, init = {}) =>
+    act(() => {
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', ...init }));
+    });
 
-  it('switches the basemap from a thumbnail of the other layer at the corner of the map', async () => {
+  it('shows the basemap in use at the corner of the map, the other two folded behind it', () => {
     expect(switcher().closest('.leaflet-container')).toBeNull();
-    expect(switcher().textContent.trim()).toBe('Topo');
-    expect(thumbnail()).toContain('ch.swisstopo.pixelkarte-farbe');
+    expect(current().textContent.trim()).toBe('Terrain');
+    expect(names()).toEqual(['Topo', 'Aerial']);
+    expect(switcher().classList.contains('open')).toBe(false);
+    expect(options().every(b => b.tabIndex === -1)).toBe(true);
+  });
+
+  it('folds the other two out as soon as the mouse is on it, and switches to the one chosen', async () => {
+    await pointer(current(), 'pointerover');
+    expect(switcher().classList.contains('open')).toBe(true);
+    expect(options().every(b => b.tabIndex === 0)).toBe(true);
+    expect(thumbnail(options()[1])).toContain('ch.swisstopo.swissimage');
+    await act(async () => options()[1].click());
+    expect(current().textContent.trim()).toBe('Aerial');
+    expect(names()).toEqual(['Terrain', 'Topo']);
+    expect(switcher().classList.contains('open')).toBe(false);
     expect(container.querySelector('.leaflet-tile-pane .leaflet-layer')).not.toBeNull();
-    await act(async () => switcher().click());
-    expect(switcher().textContent.trim()).toBe('Aerial');
-    expect(thumbnail()).toContain('ch.swisstopo.swissimage');
+  });
+
+  it('folds out on a tap or a key as well, for a pointer that cannot hover', async () => {
+    await act(async () => current().click());
+    expect(switcher().classList.contains('open')).toBe(true);
+    await act(async () => options()[0].click());
+    expect(current().textContent.trim()).toBe('Topo');
   });
 
   it('carries no logos', () => {

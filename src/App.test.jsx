@@ -221,14 +221,14 @@ describe('SidePanel.css', () => {
     expect(rule('.slot-label')).toMatch(/font-size:\s*var\(--font-size\)/);
   });
 
-  it('anchors the popup 115px above the bottom when the season bar shows, and 45px when it does not', () => {
-    expect(rule('.popup.popup-bottom')).toMatch(/bottom:\s*115px/);
+  it('anchors the popup 131px above the bottom when the season bar shows, and 45px when it does not', () => {
+    expect(rule('.popup.popup-bottom')).toMatch(/bottom:\s*131px/);
     expect(rule('.popup.popup-bottom-no-timeline')).toMatch(/bottom:\s*45px/);
   });
 
   it('caps the info popup to the space above its anchor and scrolls the content inside it', () => {
     expect(rule('.popup.info-popup')).toMatch(/overflow-y:\s*auto/);
-    expect(rule('.popup.info-popup.popup-bottom')).toMatch(/max-height:\s*calc\(100vh - 125px\)/);
+    expect(rule('.popup.info-popup.popup-bottom')).toMatch(/max-height:\s*calc\(100vh - 141px\)/);
     expect(rule('.popup.info-popup.popup-bottom-no-timeline')).toMatch(/max-height:\s*calc\(100vh - 55px\)/);
   });
 
