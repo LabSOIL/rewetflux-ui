@@ -35,8 +35,9 @@ import './Site3D.css';
 const TEXTURE_CELLS = 320;
 const SURROUNDINGS_CELLS = 512;
 const BASEMAP_ZOOM = 19;
-// The surroundings' basemap zoom: about 1.6 m a pixel, 1600 px across, which uploads without a stall.
-const SURROUNDINGS_ZOOM = 16;
+// The surroundings' basemap zoom: about 3.2 m a pixel, 1600 px across, which uploads without a stall;
+// the detail tiles draw the view's own stretch finer.
+const SURROUNDINGS_ZOOM = 15;
 const CUT_SAMPLES = 240;
 const LANDSCAPE_SAMPLES = 400;
 const SHOW_MS = 120;

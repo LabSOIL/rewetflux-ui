@@ -28,8 +28,8 @@ STAC_ITEMS = "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.s
 EARTH_RADIUS = 6378137.0
 SITE_PAD = 0.2
 SITE_CELLS = 128
-SURROUNDINGS_HALF_SPAN = 1300.0
-SURROUNDINGS_CELLS = 208
+SURROUNDINGS_HALF_SPAN = 2600.0
+SURROUNDINGS_CELLS = 312
 # The elevation image: the 0.5 m model's own ground resolution, the project maps' palette from low
 # to high, and their hillshade, lit from 315 degrees at 45 degrees, laid over it at a fifth.
 ELEVATION_METRES = 0.5

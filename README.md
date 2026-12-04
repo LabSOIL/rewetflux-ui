@@ -6,7 +6,7 @@ Related to the [Sensormap](https://github.com/LabSOIL/sensormap-ui) project, pro
 ## 3D view
 
 The site opens in 3D where the browser draws WebGL2: straight down over the map's opening
-framing, the ground from swissALTI3D draped with the chosen basemap and about 2.6 km of
+framing, the ground from swissALTI3D draped with the chosen basemap and about 5.2 km of
 surroundings. `?view=2d` opens the 2D map instead. The view tilts and turns by hand at any time,
 to look at the ground around the site. The 3D layers button in the rail shows the chosen variable
 as layers: one per depth the data holds it at (moisture and temperature at 15 and 60 cm, redox at
