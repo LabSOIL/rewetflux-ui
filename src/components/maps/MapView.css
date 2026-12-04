@@ -324,3 +324,141 @@
 .leaflet-tooltip-right::before {
     border-right-color: var(--panel);
 }
+
+/* Phones: the basemap tile and the reset button stand in a row above the season bar
+   (`--phone-controls-bottom`, set on .App), the scale between them; the zoom buttons give way
+   to a pinch. The legend card and the attribution hang below the top bar, the legend as a
+   horizontal scale. */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+    .map-basemap {
+        --tile: var(--phone-tile);
+        left: calc(10px + var(--safe-left));
+        bottom: var(--phone-controls-bottom);
+    }
+
+    .map-basemap-name {
+        padding: 10px 0 2px;
+        font-size: var(--font-size-tiny);
+    }
+
+    .view-controls {
+        right: calc(10px + var(--safe-right));
+        bottom: calc(var(--phone-controls-bottom) + (var(--phone-tile) - 44px) / 2);
+    }
+
+    .view-controls-zoom {
+        display: none;
+    }
+
+    .view-controls button {
+        width: 44px;
+        height: 44px;
+    }
+
+    .view-controls svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .map-view .leaflet-top {
+        top: var(--phone-top);
+    }
+
+    .map-view .leaflet-top.leaflet-right {
+        right: var(--safe-right);
+    }
+
+    /* The attribution, from the bottom right to the top left, under the bar */
+    .map-view .leaflet-bottom.leaflet-right {
+        top: var(--phone-top);
+        right: auto;
+        bottom: auto;
+        left: var(--safe-left);
+    }
+
+    .map-view .leaflet-bottom.leaflet-right .leaflet-control {
+        float: left;
+        clear: both;
+        margin: 10px 0 0 10px;
+        border-radius: var(--radius-small);
+    }
+
+    /* The scale, in the controls row after the basemap tile, its line level with the tile's foot */
+    .map-view .leaflet-bottom.leaflet-left {
+        left: calc(10px + var(--phone-tile) + 10px + var(--safe-left));
+        bottom: var(--phone-controls-bottom);
+    }
+
+    .map-view .leaflet-bottom.leaflet-left .leaflet-control {
+        margin: 0;
+    }
+
+    .map-card {
+        min-width: 0;
+        max-width: 190px;
+        padding: 8px 10px;
+    }
+
+    .map-view .leaflet-top.leaflet-right .map-card,
+    .map-view .site3d-card {
+        margin: 10px 10px 0 0;
+    }
+
+    .map-view .site3d-card {
+        top: var(--phone-top);
+        right: var(--safe-right);
+        max-height: calc(100% - var(--phone-top) - var(--phone-bottom) - 20px);
+    }
+
+    .legend-title {
+        margin: 0 30px 6px 0;
+        font-size: var(--font-size-small);
+    }
+
+    .legend-color-bar-container {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .legend-color-bar {
+        width: 160px;
+        height: 10px;
+        margin: 0 0 4px;
+    }
+
+    .legend-labels {
+        flex-direction: row-reverse;
+        width: 160px;
+        height: auto;
+    }
+
+    /* The fold toggle takes a 44px square for a finger, reaching into the card's padding */
+    .legend-container .toggle-button {
+        top: -14px;
+        right: -14px;
+        width: 44px;
+        height: 44px;
+        font-size: var(--font-size-large);
+    }
+
+    .legend-container.legend-collapsed {
+        min-height: 16px;
+        padding-right: 30px;
+    }
+
+    .legend-collapsed-name {
+        font-size: var(--font-size-small);
+        font-weight: bold;
+        color: var(--text);
+        line-height: 16px;
+    }
+
+    /* Sideways the season bar fills the controls row, and below 380px wide the scale (up to 250px)
+       would reach the reset button: there it stands above the basemap tile */
+    @media (max-width: 379px), (max-height: 500px) and (pointer: coarse) {
+        .map-view .leaflet-bottom.leaflet-left {
+            left: calc(10px + var(--safe-left));
+            bottom: calc(var(--phone-bottom) + 6px);
+        }
+    }
+}

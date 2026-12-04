@@ -12,6 +12,8 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_FILL_PIXELS, MARKER_OUTER_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
 import { getTowerIcon } from '../../data/tower';
 import { getTower } from '../../data';
+import { isTap, startGesture, stepGesture } from './touch';
+import { isPhone } from '../../utils/phone';
 
 // Scene axes: x east, y metres above the terrain base, z south.
 const FOV = 30;
@@ -48,6 +50,20 @@ const EDGE_SCALE = MARKER_OUTER_PIXELS / MARKER_FILL_PIXELS;
 // How near the pointer must come to a dot's edge, or to the tower's upright, to hover it, in pixels.
 const HOVER_PIXELS = 6;
 const TOWER_HOVER_PIXELS = 14;
+// A tap reads a dot or the tower this near, in pixels, so a fingertip's target is at least 44 px across.
+const TAP_PIXELS = 18;
+const TOWER_TAP_PIXELS = 22;
+// A two-finger drag the screen's height tilts the view this many radians.
+const TOUCH_TILT = Math.PI;
+// On the phone layout the view's middle keeps within the ground by this share of its half extent.
+const PHONE_GROUND_INSET = 0.1;
+// ...and zooms out this much past the distance at which it hands over, so the hand-over can be reached.
+const PHONE_LEAVE_REACH = 1.05;
+// On the phone layout the view is flat from this many times the oblique view's distance, so the
+// oblique view, framed further out on a narrow screen, keeps its full tilt.
+const PHONE_FLAT_SHARE = 2.2;
+// The px a depth label keeps from the view's right edge, past its own offset from its point.
+const LABEL_EDGE = 28;
 const FLY_MS = 1000;
 const RESET_MS = 800;
 const OBLIQUE = { polar: 0.9, azimuth: -0.38 };
@@ -211,8 +227,13 @@ function makeLabel(text, onClick) {
  * for a frame with `invalidate()`, and the frames run while a source keeps moving.
  */
 export class SiteScene {
-  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, zoomOf, detail, onGroundScale, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
+  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, zoomOf, detail, insets = null, onGroundScale, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
     this.container = container;
+    // How far bars over the scene reach in from its top and bottom, `{ top, bottom }` in px, or
+    // null: the opening view frames the site in the band between them.
+    this.insets = insets;
+    // What a tap read, kept on screen with the point it read until the next tap: `{ hit, world, offset }`.
+    this.tapped = null;
     this.terrain = terrain;
     this.ring = ring;
     this.onHover = onHover;
@@ -277,7 +298,8 @@ export class SiteScene {
     this.camera = new THREE.PerspectiveCamera(FOV, width / height, 1, 50000);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     // Map gestures: left-drag moves over the ground, right-drag (or a modifier with left-drag)
-    // turns and tilts, the wheel zooms towards the pointer; one finger moves, two pinch and tilt.
+    // turns and tilts, the wheel zooms towards the pointer; one finger moves, and two fingers are
+    // the scene's own (`touchStep`): they pinch, twist and move, or tilt.
     Object.assign(this.controls, {
       enableDamping: true,
       dampingFactor: 0.08,
@@ -288,7 +310,7 @@ export class SiteScene {
       maxDistance: MAX_DISTANCE,
       maxPolarAngle: TILT_NEAR.tilt,
       mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
-      touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
+      touches: { ONE: THREE.TOUCH.PAN, TWO: null },
       enabled: false,
     });
     this.controls.addEventListener('start', () => {
@@ -327,7 +349,8 @@ export class SiteScene {
     const { halfWidth: aw, halfHeight: ah } = surroundings.terrain.frame;
     this.groundBox = [ae - aw, an - ah, ae + aw, an + ah];
     // Far enough that the view crosses the surroundings' edge, and hands over, in a window of any shape.
-    this.maxDistance = Math.max(MAX_DISTANCE, (1.05 * Math.max(aw, ah)) / Math.tan((FOV / 2) * (Math.PI / 180)));
+    this.wideDistance = Math.max(MAX_DISTANCE, (1.05 * Math.max(aw, ah)) / Math.tan((FOV / 2) * (Math.PI / 180)));
+    this.maxDistance = this.distanceLimit();
     this.controls.maxDistance = this.maxDistance;
     // The slices come with the variable's rasters, one per layer it holds.
     this.slices = [];
@@ -558,6 +581,7 @@ export class SiteScene {
    * as the map draws markers only for the chosen variable's sensors.
    */
   setPositionColours(colours, shown = null) {
+    this.refreshTapped();
     for (const dot of this.dots) {
       const { name, id } = dot.userData;
       dot.userData.shown = (!shown || shown.has(id)) && colours[name] !== null;
@@ -574,6 +598,7 @@ export class SiteScene {
 
   /** Shows or hides the depth slices, their labels and the probes, which draw the sliced variable only. */
   setLayersShown(shown) {
+    this.refreshTapped();
     this.layersShown = shown;
     this.probes.visible = shown;
     this.showDots();
@@ -667,8 +692,9 @@ export class SiteScene {
   }
 
   // The dot or tower within a few pixels of the pointer on screen, nearest first, so neither has
-  // to be hit exactly: a dot within its radius and a margin, the tower near its upright.
-  pickNear(ndc) {
+  // to be hit exactly: a dot within its radius and `slop`, the tower within `towerSlop` of its upright.
+  // The hit carries the point it read, `world`, in scene coordinates.
+  pickNear(ndc, slop = HOVER_PIXELS, towerSlop = TOWER_HOVER_PIXELS) {
     const width = this.container.clientWidth || 1;
     const height = this.container.clientHeight || 1;
     const px = (ndc.x + 1) * width / 2;
@@ -686,7 +712,9 @@ export class SiteScene {
       const at = screen(dot.getWorldPosition(world));
       if (!at) continue;
       const gap = Math.hypot(at[0] - px, at[1] - py) - MARKER_OUTER_PIXELS;
-      if (gap <= HOVER_PIXELS && (!best || gap < best.gap)) best = { gap, hit: dot.userData, anchor: [at[0], at[1] - MARKER_OUTER_PIXELS + 1.5] };
+      if (gap <= slop && (!best || gap < best.gap)) {
+        best = { gap, hit: dot.userData, anchor: [at[0], at[1] - MARKER_OUTER_PIXELS + 1.5], world: world.clone() };
+      }
     }
     if (this.towerIcon?.visible) {
       const foot = screen(this.towerIcon.position);
@@ -696,9 +724,11 @@ export class SiteScene {
         const top = foot[1] - layout.anchor[1] * scale;
         const dx = Math.max(left - px, 0, px - (left + layout.size[0] * scale));
         const dy = Math.max(top - py, 0, py - (top + layout.size[1] * scale));
-        const gap = Math.hypot(dx, dy) - HOVER_PIXELS;
+        const gap = Math.hypot(dx, dy) - slop;
         // The map's label for the tower sits at the icon's top.
-        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData, anchor: [foot[0], top] };
+        if (gap <= 0 && (!best || gap < best.gap)) {
+          best = { gap, hit: this.tower.userData, anchor: [foot[0], top], world: this.towerIcon.position.clone() };
+        }
       }
     }
     if (this.tower?.visible) {
@@ -707,12 +737,12 @@ export class SiteScene {
       if (foot && top) {
         const [dx, dy] = [top[0] - foot[0], top[1] - foot[1]];
         const t = Math.max(0, Math.min(1, ((px - foot[0]) * dx + (py - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
-        const gap = Math.hypot(foot[0] + t * dx - px, foot[1] + t * dy - py) - TOWER_HOVER_PIXELS;
-        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData, anchor: top };
+        const gap = Math.hypot(foot[0] + t * dx - px, foot[1] + t * dy - py) - towerSlop;
+        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData, anchor: top, world: this.tower.position.clone() };
       }
     }
     // The anchor is where the 2D map's hover label would sit: above the marker, or over the tower.
-    return best && { ...best.hit, anchor: best.anchor };
+    return best && { ...best.hit, anchor: best.anchor, world: best.world };
   }
 
   canvasTexture(canvas) {
@@ -758,6 +788,7 @@ export class SiteScene {
    * north, or null for the wash alone; `valueAt(x, y)` reads the field.
    */
   setGroundField(pixels, grid, valueAt = null) {
+    this.refreshTapped();
     // Read on hover at a point in the scene's metres while the field shows.
     this.groundValue = pixels ? valueAt : null;
     const material = this.polygonFill.material;
@@ -898,6 +929,8 @@ export class SiteScene {
    * positions with readings, [{ name, x, y, values }].
    */
   setRasters({ rasters, grid, fields, colour, probes, slices }) {
+    this.refreshTapped();
+    this.phoneFlat = null;
     this.fields = fields;
     this.colour = colour;
     const keys = layers => layers.map(l => `${l.key}:${l.depth}`).join('|');
@@ -961,6 +994,7 @@ export class SiteScene {
 
   /** Highlights the slice at a depth in cm; the others are dimmed. */
   setSelectedDepth(depth) {
+    this.refreshTapped();
     this.depth = depth;
     this.applySelection();
     this.invalidate();
@@ -1056,6 +1090,7 @@ export class SiteScene {
   /** The slices' spacing at full tilt, in metres per 10 cm of depth. */
   chooseSpacing(spacing) {
     this.chosenSpacing = spacing;
+    this.phoneFlat = null;
     this.invalidate();
   }
 
@@ -1315,6 +1350,21 @@ export class SiteScene {
     for (const slice of this.slices) slice.label.position.set(e, this.terrain.heightAt(e, n), -n);
   }
 
+  // On the phone layout a depth label that would run past the view's right edge stands to the left
+  // of its point instead.
+  keepLabelsOnScreen() {
+    const width = this.container.clientWidth || 1;
+    for (const { label } of this.slices) {
+      if (!label.visible) continue;
+      const at = label.position.clone().project(this.camera);
+      const x = ((at.x + 1) * width) / 2;
+      const left = x + label.element.offsetWidth + LABEL_EDGE > width;
+      if (left === label.element.classList.contains('site3d-label-left')) continue;
+      label.element.classList.toggle('site3d-label-left', left);
+      label.center.set(left ? 1 : 0, 0.5);
+    }
+  }
+
   // The cut shows once the view tilts and goes as it flattens. Whether it showed or hid.
   stepCut() {
     if (!this.cut) return false;
@@ -1433,18 +1483,39 @@ export class SiteScene {
     };
   }
 
-  /** The oblique view of the polygon and its slices at the chosen spacing. */
-  obliqueView() {
+  /** The oblique view of the polygon and its slices at the chosen spacing, facing `azimuth` where bars frame it. */
+  obliqueView(azimuth = OBLIQUE.azimuth) {
     const top = this.terrain.high;
     const bottom = this.terrain.low - this.dropOf(this.chosenSpacing, this.slices.at(-1)?.depth ?? 0);
     const vertical = (FOV * Math.PI) / 180;
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
+    const inset = this.insets?.();
+    if (inset && (inset.top || inset.bottom)) return this.obliqueViewBetween(top, bottom, inset, azimuth);
     const radius = Math.hypot(this.reach, (top - bottom) / 2) / Math.sin(Math.min(vertical, horizontal) / 2);
     return {
       target: new THREE.Vector3(this.centre[0], (top + bottom) / 2, -this.centre[1]),
       radius: radius * 0.92,
       ...OBLIQUE,
     };
+  }
+
+  // The oblique view framed in the band between bars reaching `inset.top` and `inset.bottom` px into
+  // the view: fitted to the band's height, and its target moved so the site's middle sits in the
+  // band's middle.
+  obliqueViewBetween(top, bottom, inset, azimuth) {
+    const height = this.container.clientHeight || 1;
+    const share = Math.max(0.25, (height - inset.top - inset.bottom) / height);
+    const half = Math.tan((FOV * Math.PI) / 360);
+    const vertical = 2 * Math.atan(half * share);
+    const horizontal = 2 * Math.atan(half * this.camera.aspect);
+    const radius = (0.92 * Math.hypot(this.reach, (top - bottom) / 2)) / Math.sin(Math.min(vertical, horizontal) / 2);
+    const { polar } = OBLIQUE;
+    // The screen's up in the scene, for a camera at this polar angle and azimuth.
+    const up = new THREE.Vector3(-Math.cos(polar) * Math.sin(azimuth), Math.sin(polar), -Math.cos(polar) * Math.cos(azimuth));
+    const metresPerPixel = (2 * radius * half) / height;
+    const target = new THREE.Vector3(this.centre[0], (top + bottom) / 2, -this.centre[1]);
+    target.addScaledVector(up, (metresPerPixel * (inset.top - inset.bottom)) / 2);
+    return { target, radius, polar, azimuth };
   }
 
   /** The current view tilted to `polar`, about the same point. */
@@ -1519,6 +1590,7 @@ export class SiteScene {
   setSteering(on) {
     this.steering = on;
     if (on) this.pastGround = false;
+    else this.setTapped(null);
     this.controls.enabled = on && !this.flight;
     this.invalidate();
   }
@@ -1537,9 +1609,20 @@ export class SiteScene {
     this.invalidate();
   }
 
+  /**
+   * The distance from which the view is flat when tilting as you zoom: the map's flat zoom, or on
+   * the phone layout at least PHONE_FLAT_SHARE times the oblique view's distance.
+   */
+  flatDistance() {
+    if (!isPhone()) return this.flat;
+    this.phoneFlat ??= Math.max(this.flat, PHONE_FLAT_SHARE * this.obliqueView().radius);
+    return this.phoneFlat;
+  }
+
   /** The tilt that goes with a distance when tilting as you zoom: flat at the flat distance, full a span closer. */
   tiltFor(radius) {
-    return TILTED * smooth(clamp01((this.flat - radius) / (this.flat * (1 - TILT_SPAN))));
+    const flat = this.flatDistance();
+    return TILTED * smooth(clamp01((flat - radius) / (flat * (1 - TILT_SPAN))));
   }
 
   /**
@@ -1551,7 +1634,7 @@ export class SiteScene {
     this.layers = on;
     this.manual = false;
     this.controls.maxPolarAngle = maxTilt(this.currentView().radius);
-    if (on && this.currentView().polar < FLAT) this.flyTo({ ...this.obliqueView(), azimuth: this.currentView().azimuth }, null);
+    if (on && this.currentView().polar < FLAT) this.flyTo({ ...this.obliqueView(this.currentView().azimuth), azimuth: this.currentView().azimuth }, null);
   }
 
   /** The most the view tilts at a distance, by hand or with the zoom, layers on or off. */
@@ -1563,7 +1646,7 @@ export class SiteScene {
   resetView() {
     if (!this.steering || this.flight) return;
     this.manual = false;
-    this.flyTo(this.layers ? { ...this.obliqueView(), azimuth: 0 } : { ...this.flatView(), azimuth: 0 }, null, RESET_MS);
+    this.flyTo(this.layers ? { ...this.obliqueView(0), azimuth: 0 } : { ...this.flatView(), azimuth: 0 }, null, RESET_MS);
   }
 
   // The slices drop and the surroundings dim as the view tilts; the compass follows the camera.
@@ -1599,7 +1682,7 @@ export class SiteScene {
       if (this.autoPolar != null && Math.abs(view.polar - this.autoPolar) > 0.03) this.manual = true;
       return false;
     }
-    if (view.radius > this.flat) this.manual = false;
+    if (view.radius > this.flatDistance()) this.manual = false;
     if (this.manual) return false;
     const gap = this.tiltFor(view.radius) - view.polar;
     if (Math.abs(gap) < TILT_REST) return false;
@@ -1642,10 +1725,48 @@ export class SiteScene {
     if (draw) this.draw();
   }
 
-  // Hands the view over once, as the flat ground it sees crosses the surroundings' edge.
+  /**
+   * The distance at which the phone layout hands over: where the view's narrower side spans the
+   * ground's narrower extent. A tall screen's long side crosses the ground's edge much sooner,
+   * so it is the narrow side that says the view has been zoomed out past the site.
+   */
+  leaveDistance() {
+    const aspect = (this.container.clientWidth || 1) / (this.container.clientHeight || 1);
+    const [west, south, east, north] = this.groundBox;
+    return Math.min(east - west, north - south) / 2 / (Math.tan((FOV / 2) * (Math.PI / 180)) * Math.min(1, aspect));
+  }
+
+  // How far out the view zooms: past the hand-over distance, the phone layout's or the footprint's.
+  distanceLimit() {
+    return isPhone() ? Math.max(this.wideDistance, PHONE_LEAVE_REACH * this.leaveDistance()) : this.wideDistance;
+  }
+
+  // On the phone layout the view's middle stays over the ground, so a move of the fingers never
+  // carries it off the site's surroundings, nor hands it over.
+  keepOverGround() {
+    const [west, south, east, north] = this.groundBox;
+    const inset = (PHONE_GROUND_INSET * Math.min(east - west, north - south)) / 2;
+    const { target } = this.controls;
+    const x = Math.min(east - inset, Math.max(west + inset, target.x));
+    const z = -Math.min(north - inset, Math.max(south + inset, -target.z));
+    if (x === target.x && z === target.z) return;
+    const shift = new THREE.Vector3(x - target.x, 0, z - target.z);
+    target.add(shift);
+    this.camera.position.add(shift);
+  }
+
+  // Hands the view over once, as the flat ground it sees crosses the surroundings' edge; on the
+  // phone layout, once the view zooms out past `leaveDistance`.
   checkGround() {
     if (!this.steering || this.flight || this.pastGround || !this.onPastGround) return;
     const { target, radius } = this.currentView();
+    if (isPhone()) {
+      this.keepOverGround();
+      if (radius < this.leaveDistance()) return;
+      this.pastGround = true;
+      this.onPastGround();
+      return;
+    }
     const aspect = (this.container.clientWidth || 1) / (this.container.clientHeight || 1);
     const footprint = viewFootprint([target.x, -target.z], radius, FOV, aspect);
     if (withinGround(footprint, this.groundBox, LEAVE_MARGIN)) return;
@@ -1654,8 +1775,10 @@ export class SiteScene {
   }
 
   draw() {
+    this.showTapped();
     this.aimMoveHandles();
     this.placeDepthLabels();
+    if (isPhone()) this.keepLabelsOnScreen();
     this.scaleTower();
     this.scaleDots();
     this.placeTowerIcon();
@@ -1682,8 +1805,8 @@ export class SiteScene {
     this.onHover?.(hit && { ...hit, clientX: this.pointer.x, clientY: this.pointer.y });
   }
 
-  pick(ndc) {
-    const near = this.pickNear(ndc);
+  pick(ndc, slop = HOVER_PIXELS, towerSlop = TOWER_HOVER_PIXELS) {
+    const near = this.pickNear(ndc, slop, towerSlop);
     if (near) return near;
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, this.camera);
@@ -1705,19 +1828,23 @@ export class SiteScene {
         if (!insideRing([e, n], this.ring)) continue;
         // While the scene stands in for the 2D map, the ground reads as the map does: the field it
         // shows, or nothing.
-        if (kind === 'ground' && !this.layersShown) return this.groundValue ? { kind: 'field', value: this.groundValue(e, n) } : null;
-        if (kind === 'ground') return { kind, elevation: this.terrain.base + this.terrain.heightAt(e, n) };
+        const world = hit.point;
+        if (kind === 'ground' && !this.layersShown) return this.groundValue ? { kind: 'field', value: this.groundValue(e, n), world } : null;
+        if (kind === 'ground') return { kind, elevation: this.terrain.base + this.terrain.heightAt(e, n), world };
         const { depth, key, label, index } = hit.object.userData;
-        return { kind, depth, key, label, value: this.fields[index]?.(e, n) };
+        return { kind, depth, key, label, value: this.fields[index]?.(e, n), world };
       }
-      return hit.object.userData;
+      return { ...hit.object.userData, world: hit.point };
     }
     return null;
   }
 
   bindPointer() {
     const element = this.renderer.domElement;
+    const unbindTouch = this.bindTouch();
     const move = event => {
+      // A finger has no hover: a tap reads instead (`bindTouch`).
+      if (event.pointerType === 'touch') return;
       const box = element.getBoundingClientRect();
       this.pointer = {
         x: event.clientX - box.left,
@@ -1727,7 +1854,8 @@ export class SiteScene {
       };
       this.wake();
     };
-    const leave = () => {
+    const leave = event => {
+      if (event.pointerType === 'touch') return;
       this.pointer = null;
       this.onHover?.(null);
     };
@@ -1740,6 +1868,7 @@ export class SiteScene {
     };
     const release = event => {
       this.controls.enableDamping = true;
+      if (event.pointerType === 'touch') return;
       if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4 || this.flight) return;
       move(event);
       const hit = this.pick(this.pointer.ndc);
@@ -1779,7 +1908,177 @@ export class SiteScene {
       element.removeEventListener('pointerleave', leave);
       element.removeEventListener('pointerdown', press);
       element.removeEventListener('pointerup', release);
+      unbindTouch();
     };
+  }
+
+  // Touch on the scene: one finger moves the ground (the controls'), two pinch, twist and move, or
+  // tilt (`touchStep`), and a tap reads what it lands on (`tapAt`). A press anywhere else drops the reading.
+  bindTouch() {
+    const element = this.renderer.domElement;
+    const fingers = new Map();
+    let gesture = null;
+    let tap = null;
+    const local = event => {
+      const box = element.getBoundingClientRect();
+      return [event.clientX - box.left, event.clientY - box.top];
+    };
+    const down = event => {
+      if (event.pointerType !== 'touch') return;
+      fingers.set(event.pointerId, local(event));
+      const [x, y] = local(event);
+      tap = fingers.size === 1 ? { id: event.pointerId, x, y, time: event.timeStamp } : null;
+      gesture = fingers.size === 2 ? startGesture([...fingers.values()]) : null;
+    };
+    const move = event => {
+      if (!fingers.has(event.pointerId)) return;
+      fingers.set(event.pointerId, local(event));
+      if (!gesture) return;
+      const step = stepGesture(gesture, [...fingers.values()]);
+      gesture = step.state;
+      this.touchStep(step);
+    };
+    const up = event => {
+      if (!fingers.delete(event.pointerId)) return;
+      gesture = null;
+      if (event.type !== 'pointerup' || tap?.id !== event.pointerId || fingers.size) return;
+      const [x, y] = local(event);
+      if (isTap(tap, { x, y, time: event.timeStamp })) this.tapAt(x, y);
+      tap = null;
+    };
+    const elsewhere = event => {
+      if (event.pointerType === 'touch' && event.target !== element) this.setTapped(null);
+    };
+    const document = element.ownerDocument;
+    element.addEventListener('pointerdown', down);
+    element.addEventListener('pointermove', move);
+    element.addEventListener('pointerup', up);
+    element.addEventListener('pointercancel', up);
+    document.addEventListener('pointerdown', elsewhere, true);
+    return () => {
+      element.removeEventListener('pointerdown', down);
+      element.removeEventListener('pointermove', move);
+      element.removeEventListener('pointerup', up);
+      element.removeEventListener('pointercancel', up);
+      document.removeEventListener('pointerdown', elsewhere, true);
+    };
+  }
+
+  // The ground's point under a screen point, [x, y] in px, on the level plane at `level` metres up.
+  groundUnder([x, y], level) {
+    const width = this.container.clientWidth || 1;
+    const height = this.container.clientHeight || 1;
+    this.camera.updateMatrixWorld();
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), this.camera);
+    return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -level), new THREE.Vector3());
+  }
+
+  /**
+   * One step of a two-finger gesture (`stepGesture`): a tilt tilts the view, up tilting further
+   * over, within the tilt the distance allows; a pinch zooms and turns the view and keeps the
+   * ground that was under the fingers' centre under it, so the ground follows the fingers.
+   */
+  touchStep({ from, to, scale, twist, tilt }) {
+    if (!this.steering || this.flight || !this.controls.enabled) return;
+    const view = this.currentView();
+    if (tilt) {
+      const polar = view.polar - (tilt * TOUCH_TILT) / (this.container.clientHeight || 1);
+      this.applyView({ ...view, polar: Math.min(this.tiltLimit(view.radius), Math.max(FLAT_POLAR, polar)) });
+    } else {
+      if (scale === 1 && !twist && from[0] === to[0] && from[1] === to[1]) return;
+      const level = view.target.y;
+      const held = this.groundUnder(from, level);
+      const radius = Math.min(this.maxDistance, Math.max(MIN_DISTANCE, view.radius / scale));
+      this.applyView({ ...view, radius, azimuth: view.azimuth + twist });
+      const now = this.groundUnder(to, level);
+      if (held && now) {
+        const shift = held.sub(now);
+        this.applyView({ ...this.currentView(), target: view.target.clone().add(shift) });
+      }
+    }
+    this.controls.update();
+    this.invalidate();
+  }
+
+  // Reads what a tap at [x, y] px lands on, with a fingertip's margin, and keeps it on screen; a
+  // tap on nothing drops the last reading. A tap on a slice or a probe chooses its depth, as a click does.
+  tapAt(x, y) {
+    if (!this.steering || this.flight) return;
+    const width = this.container.clientWidth || 1;
+    const height = this.container.clientHeight || 1;
+    const hit = this.pick(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), TAP_PIXELS, TOWER_TAP_PIXELS);
+    if (hit?.kind === 'slice' || hit?.kind === 'probe') this.onPick?.(hit.depth);
+    this.setTapped(hit);
+  }
+
+  // The screen point, [x, y] px, of a point in the scene, or null behind the camera or off the view.
+  screenOf(world) {
+    const width = this.container.clientWidth || 1;
+    const height = this.container.clientHeight || 1;
+    const v = world.clone().project(this.camera);
+    if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
+    return [((v.x + 1) * width) / 2, ((1 - v.y) * height) / 2];
+  }
+
+  /** Keeps a tap's reading on screen, following the point it read, or drops it with null. */
+  setTapped(hit) {
+    if (!hit?.world) {
+      if (this.tapped) this.onHover?.(null);
+      this.tapped = null;
+      return;
+    }
+    const at = this.screenOf(hit.world);
+    // A marker's label keeps its place above the marker as the view moves.
+    const offset = hit.anchor && at ? [hit.anchor[0] - at[0], hit.anchor[1] - at[1]] : [0, 0];
+    this.tapped = { hit, world: hit.world, offset, shown: null };
+    this.showTapped();
+  }
+
+  // Re-reads the tapped point after what the scene shows there changed, as the hover would.
+  refreshTapped() {
+    if (!this.tapped) return;
+    this.tapped.stale = true;
+    this.invalidate();
+  }
+
+  // Places the tap's reading where its point now is on screen, and hides it while the point is off the view.
+  showTapped() {
+    const tapped = this.tapped;
+    if (!tapped) return;
+    this.camera.updateMatrixWorld();
+    let at = this.screenOf(tapped.world);
+    if (tapped.stale && at) {
+      tapped.stale = false;
+      const width = this.container.clientWidth || 1;
+      const height = this.container.clientHeight || 1;
+      const ndc = new THREE.Vector2((at[0] / width) * 2 - 1, 1 - (at[1] / height) * 2);
+      const hit = this.pick(ndc, TAP_PIXELS, TOWER_TAP_PIXELS);
+      if (!hit?.world) {
+        this.setTapped(null);
+        return;
+      }
+      tapped.hit = hit;
+      tapped.world = hit.world;
+      at = this.screenOf(hit.world);
+      tapped.offset = hit.anchor && at ? [hit.anchor[0] - at[0], hit.anchor[1] - at[1]] : [0, 0];
+      tapped.shown = null;
+    }
+    const last = tapped.shown;
+    if (!at) {
+      if (last !== 'off') this.onHover?.(null);
+      tapped.shown = 'off';
+      return;
+    }
+    if (last && last !== 'off' && Math.abs(last[0] - at[0]) < 0.5 && Math.abs(last[1] - at[1]) < 0.5) return;
+    tapped.shown = at;
+    const { hit, offset } = tapped;
+    this.onHover?.({
+      ...hit,
+      clientX: at[0],
+      clientY: at[1],
+      ...(hit.anchor ? { anchor: [at[0] + offset[0], at[1] + offset[1]] } : {}),
+    });
   }
 
   resize() {
@@ -1790,6 +2089,9 @@ export class SiteScene {
     this.labels.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.maxDistance = this.distanceLimit();
+    this.controls.maxDistance = this.maxDistance;
+    this.phoneFlat = null;
     this.outline?.material.resolution.set(width, height);
     this.scheduleDetail();
     this.invalidate();

@@ -21,7 +21,7 @@ import {
 import { getSeasonalAt, isInterpolated } from '../../data';
 import { flyToClearOfPanels } from './siteOpeningView';
 import { fieldImage } from './fieldImage';
-import FieldHover from './FieldHover';
+import FieldHover, { TapReading } from './FieldHover';
 import { MARKER_RADIUS, MARKER_TOOLTIP_OFFSET, areaColour, areaPathOptions, markerPathOptions } from './mapStyle';
 
 export function CatchmentLayers({
@@ -111,6 +111,7 @@ export function CatchmentLayers({
       <MapCard
         legend={legend}
       />
+      {!areas.some(a => a.id === activeAreaId && a.geom?.coordinates) && <TapReading />}
 
       {areas.map(area => {
         if (!area.geom?.coordinates) return null;
@@ -144,6 +145,8 @@ export function CatchmentLayers({
             </Polygon>
 
             {field && <ImageOverlay key={field.url} url={field.url} bounds={field.bounds} pane="fieldPane" />}
+            {/* On the phone layout a tap reads the points, the tower and the field. */}
+            {isActive && <TapReading valueAt={field?.valueAt ?? null} label={fieldLabel} />}
             {field && (
               <FieldHover
                 valueAt={field.valueAt}

@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Landing, { BACKGROUND_POSTER } from './Landing';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -100,5 +100,30 @@ describe('Landing', () => {
     const video = container.querySelector('.landing-background video');
     expect(video.muted).toBe(true);
     expect(video.loop).toBe(true);
+  });
+});
+
+describe('Landing on a phone', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const render = async phone => {
+    vi.stubGlobal('matchMedia', query => ({ matches: phone && query.includes('max-width: 640px'), media: query }));
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <Landing />
+        </MemoryRouter>,
+      ),
+    );
+    const more = container.querySelector('.landing-card-about .landing-card-more');
+    act(() => root.unmount());
+    return more;
+  };
+
+  it('says the project card opens more, on a phone only', async () => {
+    expect((await render(true))?.textContent).toBe('More');
+    expect(await render(false)).toBeNull();
   });
 });

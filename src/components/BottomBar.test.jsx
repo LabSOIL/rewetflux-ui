@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import BottomBar from './BottomBar';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import BottomBar, { stepSeason } from './BottomBar';
 import { SelectionProvider } from '../contexts/SelectionContext';
 import { RAIL_WIDTH } from '../theme';
 
@@ -110,5 +110,77 @@ describe('BottomBar', () => {
   it('writes only the re-wetting mark and the seasons on the bar', async () => {
     await render(temperature);
     expect(container.querySelector('.bottom-bar').textContent).toBe('Re-wetting Oct–Nov 2025' + ['Spring 2025', 'Summer 2025', 'Autumn 2025', 'Winter 2025/26', 'Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026/27'].join(''));
+  });
+});
+
+describe('stepSeason', () => {
+  it('moves one season either way, held to the first and the last', () => {
+    expect(stepSeason(3, 1)).toBe(4);
+    expect(stepSeason(3, -1)).toBe(2);
+    expect(stepSeason(0, -1)).toBe(0);
+    expect(stepSeason(7, 1)).toBe(7);
+  });
+});
+
+describe('BottomBar on a phone', () => {
+  let container;
+  let root;
+
+  const render = async initial => {
+    await act(async () => {
+      root.render(
+        <SelectionProvider source={source} initial={initial}>
+          <BottomBar />
+        </SelectionProvider>,
+      );
+    });
+  };
+  const current = () => container.querySelector('.season-current').textContent;
+  const step = label => container.querySelector(`button[aria-label="${label}"]`);
+  const tap = async el => act(async () => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })));
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('names only the current season, with no label at the stops', async () => {
+    await render({ variable: 'temperature', option: 5 });
+    expect(current()).toBe('Winter 2025/26');
+    expect(container.querySelectorAll('.MuiSlider-markLabel')).toHaveLength(0);
+    expect(container.querySelectorAll('.MuiSlider-mark')).toHaveLength(8);
+  });
+
+  it('steps a season either way, and says when one has no data', async () => {
+    await render({ variable: 'temperature', option: 5 });
+    await tap(step('Next season'));
+    expect(current()).toBe('Spring 2026');
+    await tap(step('Next season'));
+    expect(current()).toBe('Summer 2026no data');
+    await tap(step('Previous season'));
+    expect(current()).toBe('Spring 2026');
+  });
+
+  it('stops at the first and last season', async () => {
+    await render({ variable: 'temperature', option: 5, season: '2025-spring' });
+    expect(step('Previous season').disabled).toBe(true);
+    expect(step('Next season').disabled).toBe(false);
+  });
+
+  it('keeps the re-wetting line where it ended, its dates under the stops', async () => {
+    await render({ variable: 'temperature', option: 5 });
+    const at = ((2 + 1 / 3) * 100) / 7;
+    expect(parseFloat(container.querySelector('.rewetting-mark').style.left)).toBeCloseTo(at, 5);
+    const note = container.querySelector('.season-rewetting');
+    expect(note.textContent).toBe('Re-wetting Oct–Nov 2025');
+    expect(parseFloat(note.style.left)).toBeCloseTo(at, 5);
   });
 });

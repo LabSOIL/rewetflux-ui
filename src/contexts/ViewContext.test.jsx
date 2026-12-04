@@ -75,3 +75,52 @@ describe('ViewProvider started in 3D', () => {
     expect(view.shown).toBe(false);
   });
 });
+
+describe('ViewProvider where the browser draws no WebGL2', () => {
+  let container;
+  let root;
+  let view;
+
+  const Probe = () => {
+    view = useView();
+    return null;
+  };
+
+  beforeEach(async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <ViewProvider start3D={() => false} draws3D={() => false}>
+          <Probe />
+        </ViewProvider>,
+      );
+    });
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it('keeps the map when the 3D layers are asked for, says why, and leaves the layers off', async () => {
+    await act(async () => view.toggleLayers());
+    expect(view.mode).toBe('2d');
+    expect(view.layers).toBe(false);
+    expect(view.no3D).toBe(true);
+    await act(async () => view.dismissNo3D());
+    expect(view.no3D).toBe(false);
+  });
+
+  it('keeps the map when the scene is opened another way', async () => {
+    await act(async () => view.open3D(null));
+    expect(view.mode).toBe('2d');
+  });
+
+  it('hands back to the map when the scene fails as it opens', async () => {
+    await act(async () => view.failed3D());
+    expect(view.mode).toBe('2d');
+    expect(view.no3D).toBe(true);
+  });
+});

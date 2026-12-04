@@ -17,3 +17,57 @@
   height: 100%;
   margin: 0;
 }
+
+/* Phones: the rail becomes a bar across the top, the season bar runs along the foot, and the
+   basemap and reset controls stand in a row above it. `--phone-top` and `--phone-bottom` are the
+   px those take from the top and the bottom of the screen; the 3D scene frames itself and places
+   its panels between them. */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+  @property --phone-top {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+
+  @property --phone-bottom {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+
+  .App {
+    height: 100dvh;
+    /* The top bar, the season bar, the gap round the controls row and its basemap tile */
+    --phone-bar: 56px;
+    --season-height: 72px;
+    --phone-gap: 8px;
+    --phone-tile: 48px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --phone-top: calc(var(--phone-bar) + var(--safe-top));
+    /* The foot of the controls row: on the season bar, a gap above it */
+    --phone-controls-bottom: calc(var(--season-height) + var(--phone-gap) + var(--safe-bottom));
+    --phone-bottom: calc(var(--season-height) + 2 * var(--phone-gap) + var(--phone-tile) + var(--safe-bottom));
+  }
+
+  /* With no season bar, the controls row stands at the foot of the screen */
+  .App:not(:has(.bottom-bar)) {
+    --phone-controls-bottom: calc(var(--phone-gap) + var(--safe-bottom));
+    --phone-bottom: calc(2 * var(--phone-gap) + var(--phone-tile) + var(--safe-bottom));
+  }
+
+  /* A phone held sideways: the season bar runs between the basemap tile and the reset button, in one row */
+  @media (max-height: 500px) and (pointer: coarse) {
+    .App {
+      --phone-controls-bottom: calc((var(--season-height) - var(--phone-tile)) / 2 + var(--safe-bottom));
+      --phone-bottom: calc(var(--season-height) + var(--safe-bottom));
+    }
+
+    .App:not(:has(.bottom-bar)) {
+      --phone-controls-bottom: calc(var(--phone-gap) + var(--safe-bottom));
+      --phone-bottom: calc(2 * var(--phone-gap) + var(--phone-tile) + var(--safe-bottom));
+    }
+  }
+}

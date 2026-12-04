@@ -12,3 +12,23 @@
 .developer-credit svg {
   font-size: 1em;
 }
+
+/* On a phone each profile link is a 44 px square around its icon, the tap target of a fingertip. */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+  .developer-credit {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .developer-credit > span {
+    margin-right: 0.25em;
+  }
+
+  .developer-credit a {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+}

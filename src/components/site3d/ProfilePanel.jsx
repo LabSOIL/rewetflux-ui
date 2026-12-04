@@ -1,9 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FONT, FONT_SIZE, theme } from '../../theme';
 import { hexChannels } from './fields';
 
 const WIDTH = 440;
 const HEIGHT = 170;
+// The compact panel's drawn height, and the px it leaves at each side of the scene.
+const COMPACT_HEIGHT = 112;
+// On a scene shorter than SHORT_SCENE px, a phone held sideways, the panel takes at most this
+// share of the scene's width and this height.
+const SHORT_SCENE = 500;
+const SHORT_SHARE = 0.45;
+const SHORT_HEIGHT = 84;
+const COMPACT_SIDE = 8;
+// The panel's own padding across, both sides together.
+const PANEL_PADDING = 20;
 const MARGIN = { left: 44, right: 46, top: 10, bottom: 22 };
 // The soil column's drawn depth in px under the ground line, for the deepest slice.
 const COLUMN = 36;
@@ -11,18 +21,18 @@ const SOIL_BAND = 2;
 // The drawn height in px of each depth's band.
 const BAND = 4;
 
-function draw(canvas, samples, colour, base, layers) {
+function draw(canvas, samples, colour, base, layers, width, height) {
   const depths = layers.map(l => l.depth);
   const ratio = window.devicePixelRatio || 1;
-  canvas.width = WIDTH * ratio;
-  canvas.height = HEIGHT * ratio;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
   const context = canvas.getContext('2d');
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.clearRect(0, 0, WIDTH, HEIGHT);
+  context.clearRect(0, 0, width, height);
   if (samples.length < 2) return null;
 
-  const plotWidth = WIDTH - MARGIN.left - MARGIN.right;
-  const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const plotWidth = width - MARGIN.left - MARGIN.right;
+  const plotHeight = height - MARGIN.top - MARGIN.bottom;
   const length = samples[samples.length - 1].distance;
   const grounds = samples.map(s => s.ground);
   const low = Math.min(...grounds);
@@ -75,13 +85,13 @@ function draw(canvas, samples, colour, base, layers) {
   context.fillText(`${Math.round(base + low)} m`, MARGIN.left - 6, y(low));
   context.textBaseline = 'top';
   context.textAlign = 'left';
-  context.fillText('0 m', MARGIN.left, HEIGHT - MARGIN.bottom + 6);
+  context.fillText('0 m', MARGIN.left, height - MARGIN.bottom + 6);
   context.textAlign = 'right';
-  context.fillText(`${Math.round(length)} m`, WIDTH - MARGIN.right, HEIGHT - MARGIN.bottom + 6);
+  context.fillText(`${Math.round(length)} m`, width - MARGIN.right, height - MARGIN.bottom + 6);
 
   // The depth key at the right: the soil column's ticks under the last inside sample's ground.
   const last = [...samples].reverse().find(s => s.inside) ?? samples[samples.length - 1];
-  const keyX = WIDTH - MARGIN.right + 8;
+  const keyX = width - MARGIN.right + 8;
   const keyTop = y(last.ground);
   context.strokeStyle = theme.muted;
   context.lineWidth = 1;
@@ -104,17 +114,63 @@ function draw(canvas, samples, colour, base, layers) {
   return deepest > 0 ? Math.round(COLUMN / (deepest / 100) / perMetre) : null;
 }
 
+// The size the compact panel's drawing takes: the scene's width less the sides, at most the full
+// width, and on a short scene a share of its width and lower.
+function useFitSize(panel, compact) {
+  const [size, setSize] = useState(null);
+  useEffect(() => {
+    const host = panel.current?.parentElement;
+    if (!compact || !host) return undefined;
+    const fit = () => {
+      const short = host.clientHeight < SHORT_SCENE;
+      const room = short ? host.clientWidth * SHORT_SHARE : host.clientWidth - 2 * COMPACT_SIDE - PANEL_PADDING;
+      setSize({ width: Math.round(Math.max(200, Math.min(WIDTH, room))), height: short ? SHORT_HEIGHT : COMPACT_HEIGHT });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [panel, compact]);
+  return size ?? { width: WIDTH, height: COMPACT_HEIGHT };
+}
+
 /**
  * The cross-section as a profile: the ground line along the cut and a band per layer under it,
- * `layers` the variable's slices, `[{ depth, label }]` shallowest first.
+ * `layers` the variable's slices, `[{ depth, label }]` shallowest first. `compact`, on the phone
+ * layout, draws it as wide as the scene allows and lower, and its title folds it away and back.
  */
-export default function ProfilePanel({ samples, colour, base, layers }) {
+export default function ProfilePanel({ samples, colour, base, layers, compact = false }) {
   const canvas = useRef(null);
   const exaggeration = useRef(null);
+  const panel = useRef(null);
+  const [folded, setFolded] = useState(false);
+  const fit = useFitSize(panel, compact);
+  const width = compact ? fit.width : WIDTH;
+  const height = compact ? fit.height : HEIGHT;
+  const shown = !(compact && folded);
   useEffect(() => {
-    const factor = draw(canvas.current, samples, colour, base, layers);
+    if (!shown) return;
+    const factor = draw(canvas.current, samples, colour, base, layers, width, height);
     if (exaggeration.current) exaggeration.current.textContent = factor ? `soil column ×${factor}` : '';
-  }, [samples, colour, base, layers]);
+  }, [samples, colour, base, layers, width, height, shown]);
+  if (compact) {
+    return (
+      <div ref={panel} className={`site3d-profile compact${folded ? ' folded' : ''}`}>
+        <button
+          type="button"
+          className="site3d-profile-title"
+          aria-expanded={!folded}
+          onClick={() => setFolded(f => !f)}
+        >
+          Cross-section {shown && <span ref={exaggeration} className="site3d-profile-note" />}
+          <span className="site3d-profile-fold" aria-hidden="true" />
+        </button>
+        {shown && (
+          <canvas ref={canvas} role="img" aria-label="Cross-section profile" style={{ width, height }} />
+        )}
+      </div>
+    );
+  }
   return (
     <div className="site3d-profile" role="img" aria-label="Cross-section profile">
       <div className="site3d-profile-title">

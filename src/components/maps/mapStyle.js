@@ -60,6 +60,8 @@ export function towerScale(zoom) {
 
 /** The scale bar's longest width in pixels. */
 export const SCALE_MAX_WIDTH = 250;
+/** ...and on the phone layout, where it shares the controls row with the basemap and reset buttons. */
+export const PHONE_SCALE_MAX_WIDTH = 180;
 
 // The round length at or under a length, 1, 2, 3 or 5 times a power of ten, as the map's scale bar takes.
 const roundLength = metres => {

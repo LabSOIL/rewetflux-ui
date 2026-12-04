@@ -1,0 +1,115 @@
+/* Phones: the season bar along the foot of the screen (`--season-height` tall, set on .App, over
+   the safe area), stepped by a tap or a drag on its stops or by the buttons at its ends. */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+    .season-bar-phone {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        height: calc(var(--season-height) + var(--safe-bottom));
+        box-sizing: border-box;
+        padding: 0 calc(4px + var(--safe-right)) var(--safe-bottom) calc(4px + var(--safe-left));
+        background: var(--panel);
+        color: var(--text);
+        border-top: 1px solid var(--panel-border);
+        box-shadow: var(--shadow-panel);
+    }
+
+    .season-step {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: none;
+        color: var(--text-strong);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .season-step:active {
+        background: var(--active);
+    }
+
+    .season-step:disabled {
+        opacity: 0.3;
+        cursor: default;
+    }
+
+    .season-step svg {
+        width: 28px;
+        height: 28px;
+    }
+
+    /* The thumb's half-width either side, so it reaches the first and last stop within the bar */
+    .season-middle {
+        flex: 1;
+        min-width: 0;
+        padding: 0 11px;
+    }
+
+    .season-current {
+        height: 18px;
+        line-height: 18px;
+        text-align: center;
+        font-size: var(--font-size-large);
+        font-weight: 700;
+        color: var(--accent-text);
+        white-space: nowrap;
+    }
+
+    .season-no-data {
+        margin-left: 6px;
+        font-size: var(--font-size-small);
+        font-weight: 400;
+        color: var(--muted);
+    }
+
+    .season-track {
+        position: relative;
+        height: 28px;
+        display: flex;
+        align-items: center;
+    }
+
+    .season-bar-phone .rewetting-mark {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        width: 0;
+        border-left: 2px solid var(--accent-text);
+        transform: translateX(-1px);
+        pointer-events: none;
+    }
+
+    .season-notes {
+        position: relative;
+        height: 14px;
+    }
+
+    .season-rewetting {
+        position: absolute;
+        top: 0;
+        transform: translateX(-50%);
+        font-size: var(--font-size-tiny);
+        line-height: 14px;
+        color: var(--accent-text);
+        white-space: nowrap;
+    }
+
+    /* Sideways, between the basemap tile and the reset button */
+    @media (max-height: 500px) and (pointer: coarse) {
+        .season-bar-phone {
+            left: calc(10px + var(--phone-tile) + 10px + var(--safe-left));
+            right: calc(10px + 44px + 10px + var(--safe-right));
+            padding: 0 4px var(--safe-bottom);
+            border-radius: var(--radius) var(--radius) 0 0;
+        }
+    }
+}

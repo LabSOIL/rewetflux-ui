@@ -576,3 +576,291 @@
     padding: 16px;
   }
 }
+
+/* ---------- Phones ---------- */
+/*
+ * A phone held either way (the query of utils/phone.js). The page fits one screen: the title at
+ * the top, the map preview taking the height left over, the project as a short tile under it
+ * that opens the full description, and the logos and the footage control at the foot. Every
+ * control is at least 44 px square for a fingertip, and the project overlay fills the screen,
+ * its text scrolling under a close button in reach of the thumb. On a screen too short for all
+ * of it, the page scrolls rather than cut anything off.
+ */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+  .landing-page {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    /* One column no wider than the screen, so nothing in it can widen the page past its margins. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(14px, 2.6dvh, 24px);
+    overflow: visible;
+    padding: max(clamp(16px, 3dvh, 28px), env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .landing-header {
+    max-width: none;
+  }
+
+  .landing-brand {
+    font-size: 1.1rem;
+  }
+
+  .landing-title {
+    margin-bottom: 10px;
+    font-size: clamp(1.9rem, min(9.5vw, 5dvh), 2.5rem);
+  }
+
+  .landing-subtitle {
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+
+  /* The two cards fill the height between the title and the footer: the map takes what the
+     project tile leaves. */
+  .landing-main {
+    align-items: stretch;
+  }
+
+  .landing-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(140px, 1fr) auto;
+    gap: 12px;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  .landing-card-map {
+    aspect-ratio: auto;
+  }
+
+  /* A touch leaves the hover state behind, so the cards do not grow on it. */
+  .landing-card:hover,
+  .landing-card:focus-visible {
+    transform: none;
+  }
+
+  /* The project as a tile: its title, the start of the summary and a prompt to read the rest. */
+  .landing-card-about {
+    aspect-ratio: auto;
+  }
+
+  .landing-card-about-media {
+    position: relative;
+    inset: auto;
+    padding: 46px 18px 14px;
+  }
+
+  .landing-card-about-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+
+  .landing-card-title {
+    top: 14px;
+    left: 18px;
+    font-size: 1.05rem;
+  }
+
+  .landing-card-more {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 0 12px 0 16px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--accent-text);
+  }
+
+  .landing-card-more svg {
+    font-size: 1.2rem;
+  }
+
+  .landing-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .landing-footer-start {
+    justify-content: center;
+    margin: 0;
+  }
+
+  .landing-video-toggle {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .landing-credit {
+    font-size: 0.75rem;
+  }
+
+  .landing-logos {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 8px;
+  }
+
+  /* Each logo's link is at least 44 px square around its picture, the tap target of a fingertip. */
+  .landing-logos a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .landing-logos img {
+    height: calc(26px * var(--logo-scale, 1));
+  }
+
+  /* ---------- Project overlay ---------- */
+  .landing-overlay-card {
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* The description scrolls inside the card, so the close button stays where it is. */
+  .landing-overlay-body {
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    font-size: 1rem;
+    padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      calc(88px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .landing-overlay-header {
+    padding-right: 0;
+  }
+
+  .landing-overlay-card h2 {
+    font-size: 2em;
+  }
+
+  /* The close button at the bottom right, where the thumb of the hand holding the phone reaches. */
+  .landing-overlay-close {
+    top: auto;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 1;
+    box-sizing: border-box;
+    width: 52px;
+    height: 52px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .landing-overlay-measures {
+    grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
+    gap: 0.75em;
+  }
+
+  .landing-overlay-partners {
+    gap: 1em 2em;
+  }
+
+  .landing-overlay-partners a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .landing-overlay-partners img {
+    height: calc(2.2em * var(--logo-scale, 1));
+  }
+
+  .landing-overlay-footer {
+    flex-direction: column;
+    gap: 0.75em;
+  }
+
+  .landing-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(100%, 24em);
+    min-height: 48px;
+    box-sizing: border-box;
+  }
+
+  .landing-overlay-credit {
+    text-align: center;
+  }
+
+  /* A phone turned sideways: the title above the logos and the footage control on the left,
+     the two cards stacked on the right, so that all of it fits the short screen. */
+  @media (min-width: 641px) {
+    .landing-page {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        'header main'
+        'footer main';
+      gap: 16px 28px;
+    }
+
+    .landing-header {
+      grid-area: header;
+    }
+
+    .landing-main {
+      grid-area: main;
+    }
+
+    .landing-footer {
+      grid-area: footer;
+      align-self: end;
+    }
+
+    .landing-title {
+      font-size: clamp(1.6rem, 8dvh, 2.2rem);
+    }
+
+    .landing-row {
+      grid-template-rows: minmax(110px, 1fr) auto;
+      max-width: none;
+      height: 100%;
+    }
+
+    .landing-footer-start {
+      justify-content: flex-start;
+    }
+
+    .landing-logos {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      gap: 0 16px;
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
 import PauseIcon from '@mui/icons-material/Pause';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SitePreview from './SitePreview';
 import { prepareWhenIdle } from '../components/site3d/prepareIdle';
 import { DEFAULT_BASEMAP_ID } from '../components/maps/basemap';
@@ -10,6 +11,7 @@ import ProjectOverlay from './ProjectOverlay';
 import { LOGOS } from './partners';
 import { COPY } from '../copy';
 import { animates, expandToWindow, prefersReducedMotion } from './expand';
+import { usePhone } from '../utils/phone';
 import './Landing.css';
 import backgroundVideo from '../assets/balmoos.mp4';
 import backgroundPoster from '../assets/balmoos.jpg';
@@ -86,6 +88,7 @@ export default function Landing() {
   useEffect(() => prepareWhenIdle(DEFAULT_BASEMAP_ID), []);
 
   const navigate = useNavigate();
+  const phone = usePhone();
   const video = useBackgroundVideo();
   // The about card's box as it was clicked, which the overlay grows out of; null while closed.
   const [aboutFrom, setAboutFrom] = useState(null);
@@ -135,6 +138,13 @@ export default function Landing() {
                 <p className="landing-card-about-text">{COPY.aboutCard.summary}</p>
               </div>
               <h2 className="landing-card-title">{COPY.aboutCard.title}</h2>
+              {/* On a phone the card shows the start of the summary, and says the rest is a tap away. */}
+              {phone && (
+                <span className="landing-card-more" aria-hidden="true">
+                  More
+                  <ChevronRightIcon />
+                </span>
+              )}
             </button>
           </div>
         </main>

@@ -353,3 +353,109 @@ describe('SidePanel variable popup', () => {
     expect(info()).not.toBeNull();
   });
 });
+
+describe('SidePanel on a phone', () => {
+  let container;
+  let root;
+
+  // An invented source: probes at three depths, and a flux by chamber setting at the surface.
+  const SOURCE = {
+    getOptions: variable => ({ redox: [30, 10, 20], co2: ['uncovered', 'covered'] })[variable] ?? [],
+    getSeasonsWithData: () => ['summer'],
+  };
+  const Probe = () => {
+    const { variable, option } = useSelection();
+    const view = useView();
+    return (
+      <output data-testid="state">
+        {`${variable} ${option} ${view.layers} ${view.layerSpacing}`}
+      </output>
+    );
+  };
+  const render = async (variable, option) => {
+    await act(async () => {
+      root.render(
+        <ViewProvider start3D={() => true}>
+          <SelectionProvider source={SOURCE} initial={{ variable, option }}>
+            <SidePanel />
+            <Probe />
+          </SelectionProvider>
+        </ViewProvider>,
+      );
+    });
+  };
+  const state = () => container.querySelector('[data-testid="state"]').textContent;
+  const button = name => [...container.querySelectorAll('.top-bar-button')].find(b => b.querySelector('.top-bar-name').textContent === name);
+  const chip = label => [...container.querySelectorAll('.MuiChip-root')].find(c => c.textContent === label);
+  const tap = async el =>
+    act(async () => {
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+  const sheet = () => container.querySelector('.top-bar .popup');
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })));
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('takes the rail as a top bar, each button naming its setting', async () => {
+    await render('redox', 20);
+    expect(container.querySelector('.side-panel')).toBeNull();
+    expect([...container.querySelectorAll('.top-bar-button')].map(b => b.textContent)).toEqual([
+      'VariableRedox',
+      '3D layersOff',
+      'Depth20 cm',
+      'Info',
+    ]);
+  });
+
+  it('opens the variables on a tap, chooses one and closes them', async () => {
+    await render('redox', 20);
+    await tap(button('Variable'));
+    expect(sheet().getAttribute('aria-label')).toBe('Variable');
+    await tap(chip('CO₂ flux'));
+    expect(state()).toMatch(/^co2 uncovered/);
+    expect(sheet()).toBeNull();
+    expect(button('Chamber').querySelector('.top-bar-value').textContent).toBe('Uncovered');
+  });
+
+  it('chooses a depth from its sheet', async () => {
+    await render('redox', 20);
+    await tap(button('Depth'));
+    expect([...sheet().querySelectorAll('.MuiChip-root')].map(c => c.textContent)).toEqual(['10 cm', '20 cm', '30 cm']);
+    await tap(chip('30 cm'));
+    expect(state()).toMatch(/^redox 30 /);
+    expect(sheet()).toBeNull();
+  });
+
+  it('holds the layer spacing in the depth sheet while the 3D layers show', async () => {
+    await render('redox', 20);
+    await tap(button('Depth'));
+    expect(sheet().querySelector('input[aria-label="Layer spacing"]')).toBeNull();
+    await tap(button('3D layers'));
+    expect(state()).toMatch(/ true /);
+    await tap(button('Depth'));
+    expect(sheet().querySelector('input[aria-label="Layer spacing"]')).not.toBeNull();
+  });
+
+  it('shows one sheet at a time, and a tap beside it closes it', async () => {
+    await render('co2', 'uncovered');
+    await tap(button('Info'));
+    expect(sheet().getAttribute('aria-label')).toBe('About RewetFlux');
+    await tap(button('Variable'));
+    expect(container.querySelectorAll('.top-bar .popup')).toHaveLength(1);
+    expect(sheet().getAttribute('aria-label')).toBe('Variable');
+    await tap(container.querySelector('.top-bar-scrim'));
+    expect(sheet()).toBeNull();
+    expect(container.querySelector('.top-bar-scrim')).toBeNull();
+  });
+});

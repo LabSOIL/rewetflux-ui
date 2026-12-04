@@ -381,3 +381,220 @@
 .setting-buttons button:last-child {
     border-bottom: none;
 }
+
+/* Phones: the rail's controls as a bar across the top (`--phone-top` tall, set on .App), each
+   button naming what it is set to; their choices open as sheets the width of the screen, hung
+   from the bar. */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+    .top-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1100;
+        display: flex;
+        height: var(--phone-top);
+        box-sizing: border-box;
+        padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+        background: var(--rail);
+        border-bottom: 1px solid var(--panel-border);
+        box-shadow: var(--shadow-panel);
+    }
+
+    /* Each button as wide as its setting, the room left shared out among them */
+    .top-bar-button {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-content: center;
+        align-items: center;
+        column-gap: 6px;
+        padding: 0 8px;
+        border: none;
+        border-right: 1px solid var(--panel-border);
+        background: var(--button);
+        color: var(--text);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .top-bar-button.active {
+        background: var(--active);
+        color: var(--text-strong);
+    }
+
+    .top-bar-button:focus-visible {
+        outline: 2px solid var(--accent-text);
+        outline-offset: -2px;
+    }
+
+    .top-bar-button svg {
+        grid-row: 1 / span 2;
+        width: 20px;
+        height: 20px;
+    }
+
+    .top-bar-name {
+        font-size: var(--font-size-small);
+        line-height: 1.3;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .top-bar-value {
+        font-size: var(--font-size-large);
+        font-weight: 600;
+        line-height: 1.3;
+        color: var(--accent-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Info: its icon over its name, no setting to show */
+    .top-bar-button.top-bar-info {
+        flex: 0 0 56px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 0;
+        border-right: none;
+    }
+
+    .top-bar-info .top-bar-value {
+        display: none;
+    }
+
+    /* Below 370px the buttons drop their icons, so each setting shows whole */
+    @media (max-width: 369px) {
+        .top-bar-button:not(.top-bar-info) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .top-bar-button:not(.top-bar-info) svg {
+            display: none;
+        }
+    }
+
+    /* Sideways, the buttons keep to their settings' width and Info stands at the far end */
+    @media (max-height: 500px) and (pointer: coarse) {
+        .top-bar-button {
+            flex: 0 1 auto;
+            padding: 0 20px;
+        }
+
+        .top-bar-button.top-bar-info {
+            margin-left: auto;
+            border-left: 1px solid var(--panel-border);
+        }
+    }
+
+    .top-bar .popup,
+    .top-bar .popup.popup-bottom,
+    .top-bar .popup.popup-bottom-no-timeline,
+    .top-bar .popup.info-popup.popup-bottom,
+    .top-bar .popup.info-popup.popup-bottom-no-timeline {
+        position: fixed;
+        top: var(--phone-top);
+        right: 0;
+        bottom: auto;
+        left: 0;
+        z-index: 1200;
+        width: auto;
+        max-height: calc(100dvh - var(--phone-top));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        box-sizing: border-box;
+        padding: 12px calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+        border-radius: 0 0 var(--radius-large) var(--radius-large);
+    }
+
+    .top-bar-scrim {
+        position: fixed;
+        top: var(--phone-top);
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1150;
+        background: color-mix(in srgb, var(--veil) 60%, transparent);
+    }
+
+    .top-bar .popup.hover-popup::before {
+        display: none;
+    }
+
+    /* The close cross takes a 44px square for a finger, its glyph unchanged */
+    .top-bar .popup [aria-label='Close panel'] {
+        box-sizing: content-box;
+        width: 20px;
+        height: 20px;
+        padding: 12px;
+        margin: -12px -12px -12px 0;
+    }
+
+    .top-bar .popup.info-popup {
+        font-size: var(--font-size-large);
+    }
+
+    .top-bar .popup.info-popup .info-heading {
+        font-size: var(--font-size-large);
+    }
+
+    .top-bar .popup.info-popup a {
+        display: inline-block;
+        padding: 6px 0;
+    }
+
+    .top-bar .chips-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .top-bar .chips-list .MuiChip-root {
+        height: 44px;
+        margin: 0;
+        padding: 0 6px;
+        border-radius: 999px;
+        font-size: var(--font-size-large);
+        background-color: var(--button);
+        color: var(--text);
+        border: 1px solid var(--button);
+    }
+
+    .top-bar .chips-list .MuiChip-root.active {
+        background-color: var(--active);
+        color: var(--accent-text);
+        border-color: var(--accent);
+    }
+
+    .top-bar-spacing {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) 3.5em;
+        align-items: center;
+        gap: 16px;
+        margin-top: 16px;
+        padding: 0 4px;
+    }
+
+    .top-bar-spacing .slot-label {
+        padding: 0;
+        font-size: var(--font-size-large);
+    }
+
+    .top-bar-spacing .current-selection {
+        height: auto;
+        margin: 0;
+        font-size: var(--font-size-large);
+        text-align: right;
+    }
+}

@@ -6,6 +6,7 @@ import { COPY } from '../copy';
 import { fitText } from './fit';
 import { PARTNERS } from './partners';
 import DeveloperCredit from '../components/DeveloperCredit';
+import { usePhone } from '../utils/phone';
 
 /**
  * The project description over most of the page. It grows out of the box `from`, the card that
@@ -17,6 +18,7 @@ export default function ProjectOverlay({ from, onClose }) {
   const bodyRef = useRef(null);
   const closeRef = useRef(null);
   const closing = useRef(false);
+  const phone = usePhone();
 
   // Runs the opening in both directions: forwards as it opens, backwards as it closes. It grows out
   // of the card that opened it, or, for a visitor who asks for reduced motion, fades in place.
@@ -38,7 +40,17 @@ export default function ProjectOverlay({ from, onClose }) {
   );
 
   // The text takes the largest size at which the whole description fits on the card, before it shows.
-  useLayoutEffect(() => fitText(cardRef.current, bodyRef.current), []);
+  // On a phone the description scrolls at the stylesheet's size instead, as the size that fits a
+  // phone's screen is too small to read.
+  useLayoutEffect(() => {
+    if (phone) return undefined;
+    const body = bodyRef.current;
+    const stop = fitText(cardRef.current, body);
+    return () => {
+      stop();
+      body.style.fontSize = '';
+    };
+  }, [phone]);
 
   useLayoutEffect(() => {
     if (from && animates(cardRef.current)) play('normal');

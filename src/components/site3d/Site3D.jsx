@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { OPENING_VARIABLE, getArea, getOptions, getSeasonalAt, getSeasonalProfiles, getSeasonsWithData, isInterpolated, sliceLayers } from '../../data';
 import { getSurroundings, getTerrain } from '../../data/terrain';
 import { useSelection } from '../../contexts/SelectionContext';
 import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView, zoomFor } from '../../contexts/ViewContext';
-import { scaleBar } from '../maps/mapStyle';
+import { PHONE_SCALE_MAX_WIDTH, scaleBar } from '../maps/mapStyle';
 import { theme } from '../../theme';
 import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, fieldText, readingText, variableLegend } from '../../utils/colourMap';
 import { redoxRange } from '../../utils/redoxRange';
 import { openingSelection } from '../../utils/selection';
 import { baseLayers, washesSite } from '../maps/basemap';
+import { phoneInsets } from '../maps/siteOpeningView';
+import { isPhone, usePhone } from '../../utils/phone';
 import Legend from '../maps/Legend';
 import {
   colourLookup,
@@ -44,6 +46,8 @@ const SHOW_MS = 120;
 const FADE_MS = 200;
 const FLATTEN_MS = 500;
 const FOV = 30;
+// The least gap in px a label keeps from the scene's edges on the phone layout.
+const TIP_MARGIN = 6;
 
 // The site in local metres: its ground, polygon, raster grid and the positions, from the built-in data.
 function siteModel() {
@@ -221,8 +225,33 @@ function tooltipText(hover, reading, fieldLabel, layer) {
   return hover.name;
 }
 
+// Moves a label sideways, and down from under the top bar, so it stays whole inside the scene's
+// box on the phone layout; elsewhere it stays where it is placed.
+function useKeptInside(tip, phone, at) {
+  useLayoutEffect(() => {
+    const element = tip.current;
+    if (!phone || !element) return;
+    element.style.marginLeft = '';
+    element.style.marginTop = '';
+    const host = element.closest('.site3d');
+    if (!host) return;
+    const box = element.getBoundingClientRect();
+    const edges = host.getBoundingClientRect();
+    const { top } = phoneInsets(host);
+    const left = edges.left + TIP_MARGIN - box.left;
+    const right = edges.right - TIP_MARGIN - box.right;
+    const shift = left > 0 ? left : right < 0 ? Math.max(right, left) : 0;
+    if (shift) element.style.marginLeft = `${shift}px`;
+    const down = edges.top + top + TIP_MARGIN - box.top;
+    if (down > 0) element.style.marginTop = `${down}px`;
+  }, [tip, phone, at]);
+}
+
 function HoverTip({ hover, reading, fieldLabel, layer }) {
   const at = useSignal(hover);
+  const phone = usePhone();
+  const tip = useRef(null);
+  useKeptInside(tip, phone, at);
   if (!at) return null;
   // A point or the tower takes the 2D map's own hover label, above it, so the two views match.
   if (at.anchor) {
@@ -230,6 +259,7 @@ function HoverTip({ hover, reading, fieldLabel, layer }) {
       at.kind === 'position' ? reading?.(at.name) : at.kind === 'probe' ? readingText(layer, at.value, at.key) : null;
     return (
       <div
+        ref={tip}
         className="leaflet-tooltip leaflet-tooltip-top site3d-map-tooltip"
         style={{ left: at.anchor[0], top: at.anchor[1] }}
       >
@@ -248,7 +278,7 @@ function HoverTip({ hover, reading, fieldLabel, layer }) {
   const text = tooltipText(at, reading, fieldLabel, layer);
   if (!text) return null;
   return (
-    <div className="site3d-tooltip" style={{ left: at.clientX, top: at.clientY }}>
+    <div ref={tip} className="site3d-tooltip" style={{ left: at.clientX, top: at.clientY }}>
       {text}
     </div>
   );
@@ -257,8 +287,9 @@ function HoverTip({ hover, reading, fieldLabel, layer }) {
 // The map's scale bar, drawn by the scene while it stands in for the map, where the map has it.
 function ScaleBar({ groundScale }) {
   const resolution = useSignal(groundScale);
+  const phone = usePhone();
   if (!resolution) return null;
-  const { width, label } = scaleBar(resolution);
+  const { width, label } = phone ? scaleBar(resolution, PHONE_SCALE_MAX_WIDTH) : scaleBar(resolution);
   return (
     <div className="leaflet-bottom leaflet-left site3d-scale">
       <div className="leaflet-control-scale leaflet-control">
@@ -272,7 +303,8 @@ function ScaleBar({ groundScale }) {
 
 function CutProfile({ profile, colour, base, layers }) {
   const samples = useSignal(profile);
-  return samples ? <ProfilePanel samples={samples} colour={colour} base={base} layers={layers} /> : null;
+  const phone = usePhone();
+  return samples ? <ProfilePanel samples={samples} colour={colour} base={base} layers={layers} compact={phone} /> : null;
 }
 
 /**
@@ -404,6 +436,8 @@ export default function Site3D({ areaColour }) {
       flat,
       layers: layersOn.current,
       zoomOf: resolution => zoomFor(resolution, lat),
+      // On the phone layout the opening view frames the site between the bars over the scene.
+      insets: () => (isPhone() ? phoneInsets(holder.current) : null),
       detail: {
         baseZoom: SURROUNDINGS_ZOOM,
         maxZoom: () => Math.max(...layersOf(baseId.current, shownRef.current).map(l => l.maxNativeZoom)),

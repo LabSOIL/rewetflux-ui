@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { MapContainer, Pane, ScaleControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CatchmentLayers } from './Catchment';
@@ -6,13 +6,75 @@ import { BaseLayers, BaseSwitcher, DEFAULT_BASEMAP_ID } from './Layers';
 import TowerMarker from './TowerMarker';
 import ViewControls from './ViewControls';
 import { MAX_ZOOM, washesSite } from './basemap';
-import { applySiteOpeningView, panelReach } from './siteOpeningView';
+import { applySiteOpeningView, openingReach } from './siteOpeningView';
 import { REOPEN_MARGIN, mercator, withinGround } from '../site3d/geo';
 import { mapViewOf, useView, zoomFor } from '../../contexts/ViewContext';
-import { SCALE_MAX_WIDTH, areaColour } from './mapStyle';
+import { PHONE_SCALE_MAX_WIDTH, SCALE_MAX_WIDTH, areaColour } from './mapStyle';
+import { usePhone } from '../../utils/phone';
 import './MapView.css';
 
 const Site3D = lazy(() => import('../site3d/Site3D'));
+
+/**
+ * Keeps the map when the 3D scene fails to open, as where the browser hands out no WebGL context:
+ * the scene's error closes it, `onFail`, and the map stays in its place.
+ */
+export class SceneBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    console.warn('The 3D view could not open; the map stays.', error);
+    this.props.onFail?.();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+// How long the note that the 3D view cannot open stays.
+const NO_3D_MS = 4000;
+
+/** Says, for a while, that the 3D view cannot open on this device, when something asked for it. */
+export function No3DNote({ shown, onDone }) {
+  useEffect(() => {
+    if (!shown) return undefined;
+    const timer = setTimeout(onDone, NO_3D_MS);
+    return () => clearTimeout(timer);
+  }, [shown, onDone]);
+  if (!shown) return null;
+  return (
+    <div
+      role="status"
+      className="map-no-3d"
+      style={{
+        position: 'absolute',
+        top: 'calc(var(--phone-top, 0px) + 50%)',
+        left: '50%',
+        zIndex: 1100,
+        transform: 'translate(-50%, -50%)',
+        maxWidth: 'calc(100% - 32px)',
+        padding: '8px 12px',
+        borderRadius: 'var(--radius)',
+        background: 'var(--panel)',
+        boxShadow: 'var(--shadow-panel)',
+        color: 'var(--text-strong)',
+        fontSize: 'var(--font-size)',
+        textAlign: 'center',
+        pointerEvents: 'none',
+      }}
+    >
+      The 3D view is not supported on this device; the map stays in 2D.
+    </div>
+  );
+}
 
 // How long the map sits idle before the 3D view's code and imagery load in the background.
 const PREPARE_AFTER_MS = 1500;
@@ -96,7 +158,7 @@ function ReopenScene() {
 function SiteOpeningView({ extent }) {
   const map = useMap();
   useEffect(() => {
-    applySiteOpeningView(map, extent, panelReach(map));
+    applySiteOpeningView(map, extent, openingReach(map));
   }, [map, extent]);
   return null;
 }
@@ -117,6 +179,7 @@ export default function MapView({
   redoxMax,
 }) {
   const view = useView();
+  const phone = usePhone();
   // The basemap is the view's, shared with the 3D scene, when there is one.
   const [ownBaseId, setOwnBaseId] = useState(DEFAULT_BASEMAP_ID);
   const baseId = view?.baseId ?? ownBaseId;
@@ -147,7 +210,8 @@ export default function MapView({
         <BaseLayers baseId={baseId} variableShown={Boolean(selectedData)} />
         {/* The interpolated field: over the basemap, under the outline and the points. */}
         <Pane name="fieldPane" style={{ zIndex: 350 }} />
-        <ScaleControl imperial={false} maxWidth={SCALE_MAX_WIDTH} />
+        {/* Leaflet reads the width once: the control is made again as the layout changes. */}
+        <ScaleControl key={phone ? 'phone' : 'wide'} imperial={false} maxWidth={phone ? PHONE_SCALE_MAX_WIDTH : SCALE_MAX_WIDTH} />
         <CatchmentLayers
           areas={areas}
           activeAreaId={activeAreaId}
@@ -166,10 +230,13 @@ export default function MapView({
         <TowerMarker />
       </MapContainer>
       {view && view.mode !== '2d' && (
-        <Suspense fallback={null}>
-          <Site3D areaColour={areaColour(activeAreaId != null, defaultColour)} />
-        </Suspense>
+        <SceneBoundary onFail={view.failed3D}>
+          <Suspense fallback={null}>
+            <Site3D areaColour={areaColour(activeAreaId != null, defaultColour)} />
+          </Suspense>
+        </SceneBoundary>
       )}
+      {view && <No3DNote shown={view.no3D} onDone={view.dismissNo3D} />}
       <BaseSwitcher baseId={baseId} onBase={setBaseId} />
       <ViewControls map={map} onReset={() => setShouldRecenter(true)} />
     </div>

@@ -3,9 +3,9 @@ import PanelTitleWithTooltip from './Title';
 
 /**
  * A popup beside the rail with one chip per choice; picking a chip selects it and closes the
- * popup. `popupProps` come from useHoverPopup when the popup opens on hover.
+ * popup. `popupProps` come from useHoverPopup when the popup opens on hover; `children` follow the chips.
  */
-export default function ChoicePanel({ title, tooltip, choices, selected, onSelect, onClose, popupProps }) {
+export default function ChoicePanel({ title, tooltip, choices, selected, onSelect, onClose, popupProps, children }) {
   const handleChipClick = choice => {
     onSelect(choice.value);
     onClose();
@@ -25,6 +25,7 @@ export default function ChoicePanel({ title, tooltip, choices, selected, onSelec
           />
         ))}
       </div>
+      {children}
     </div>
   );
 }

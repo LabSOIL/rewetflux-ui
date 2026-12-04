@@ -10,15 +10,21 @@ export const DEFAULT_LAYER_SPACING = 30;
 /** The map zoom whose ground scale the 3D view shows flat when tilting as you zoom; closer in, it tilts. */
 export const FLAT_ZOOM = 17;
 
-/** Whether the site opens in 3D: where the browser draws WebGL2, unless the link asks for the map with `?view=2d`. */
-export function opensIn3D() {
+/** Whether the browser draws WebGL2, which the 3D scene needs. */
+export function drawsWebGL2() {
   if (typeof window === 'undefined' || typeof window.WebGLRenderingContext === 'undefined') return false;
-  if (new URLSearchParams(window.location.search).get('view') === '2d') return false;
   try {
     return Boolean(document.createElement('canvas').getContext('webgl2'));
   } catch {
     return false;
   }
+}
+
+/** Whether the site opens in 3D: where the browser draws WebGL2, unless the link asks for the map with `?view=2d`. */
+export function opensIn3D() {
+  if (typeof window === 'undefined' || typeof window.WebGLRenderingContext === 'undefined') return false;
+  if (new URLSearchParams(window.location.search).get('view') === '2d') return false;
+  return drawsWebGL2();
 }
 const EQUATOR_METRES_PER_PIXEL = 156543.03392;
 
@@ -46,9 +52,21 @@ export const mapViewOf = map => {
  * `layerSpacing` is how far apart its slices hang, in metres per 10 cm of depth.
  * While the scene is open it registers its camera, `{ zoomIn, zoomOut, reset }`, in `camera`,
  * and sets its heading and tilt in radians, `[azimuth, polar]`, on the `compass` signal.
+ * `can3D()` says whether the browser draws the scene; where it does not, the map stays and `no3D`
+ * is true until `dismissNo3D()`.
  */
-export function ViewProvider({ children, start3D = opensIn3D }) {
+export function ViewProvider({ children, start3D = opensIn3D, draws3D = drawsWebGL2 }) {
   const [initially3D] = useState(start3D);
+  // Whether the scene can open, asked once when it is first opened; opening in 3D settles it.
+  const drawsRef = useRef(initially3D ? true : null);
+  // Set when something asked for the scene where it cannot open, so the map can say why it stays.
+  const [no3D, setNo3D] = useState(false);
+  const can3D = useCallback(() => {
+    drawsRef.current ??= draws3D();
+    if (!drawsRef.current) setNo3D(true);
+    return drawsRef.current;
+  }, [draws3D]);
+  const dismissNo3D = useCallback(() => setNo3D(false), []);
   const [mode, setMode] = useState(initially3D ? '3d' : '2d');
   const [from, setFrom] = useState(null);
   const [shown, setShown] = useState(false);
@@ -58,10 +76,12 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
   const [layers, setLayers] = useState(false);
   const [layerSpacing, setLayerSpacing] = useState(DEFAULT_LAYER_SPACING);
 
+  // Where the browser cannot draw the scene, the map stays: nothing opens it.
   const open3D = useCallback(view => {
+    if (!can3D()) return;
     setFrom(view);
     setMode('3d');
-  }, []);
+  }, [can3D]);
   // Whether the scene left, or is leaving, past its ground: it hands over without flattening first, and
   // the map reopens it when it zooms back in over the site.
   const leftPast = useRef(false);
@@ -90,9 +110,12 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       setLayers(false);
       return;
     }
+    if (mode === '2d') {
+      if (!can3D()) return;
+      open3D(mapView.current?.() ?? null);
+    }
     setLayers(true);
-    if (mode === '2d') open3D(mapView.current?.() ?? null);
-  }, [layers, mode, open3D]);
+  }, [layers, mode, open3D, can3D]);
   const toggle3D = useCallback(() => {
     if (mode === '2d') open3D(readMap());
     else leave3D();
@@ -102,6 +125,12 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
     setMode('2d');
     setLayers(false);
   }, []);
+  // The scene failed as it opened: the map takes back over, says why, and the scene is not offered again.
+  const failed3D = useCallback(() => {
+    drawsRef.current = false;
+    setNo3D(true);
+    closed();
+  }, [closed]);
 
   const value = useMemo(
     () => ({
@@ -129,6 +158,10 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       registerCamera,
       compass,
       closed,
+      can3D,
+      no3D,
+      dismissNo3D,
+      failed3D,
     }),
     [
       mode,
@@ -147,6 +180,10 @@ export function ViewProvider({ children, start3D = opensIn3D }) {
       registerCamera,
       compass,
       closed,
+      can3D,
+      no3D,
+      dismissNo3D,
+      failed3D,
     ],
   );
   return <ViewContext.Provider value={value}>{children}</ViewContext.Provider>;

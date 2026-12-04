@@ -83,13 +83,16 @@ describe('sources', () => {
     expect(text.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g) ?? []).toEqual([]);
   });
 
-  // A corner is a theme radius, a circle (50%) or a pill (999px, or em on text).
+  // A corner is a theme radius, a circle (50%) or a pill (999px, or em on text); a rule giving each
+  // corner its own radius holds to the same, corner by corner, quoted or not.
   it.each(sources)('%s sets no corner radius of its own', path => {
     const text = readFileSync(path, 'utf8');
     const literals = [
       ...text.matchAll(/border-radius:\s*([^;"]+)/g),
       ...text.matchAll(/borderRadius:\s*([^,}\n]+)/g),
-    ].map(m => m[1].trim()).filter(value => !/^(var\(--radius(-small|-large)?\)|RADIUS\.\w+|50%|999px|0|[\d.]+em)$/.test(value));
+    ]
+      .flatMap(m => m[1].trim().replace(/^(['"])(.*)\1$/, '$2').split(/\s+(?![^(]*\))/))
+      .filter(value => !/^(var\(--radius(-small|-large)?\)|RADIUS\.\w+|50%|999px|0|[\d.]+em)$/.test(value));
     expect(literals).toEqual([]);
   });
 

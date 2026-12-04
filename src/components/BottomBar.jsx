@@ -1,4 +1,8 @@
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Slider from '@mui/material/Slider';
+import { usePhone } from '../utils/phone';
+import './BottomBar.css';
 import { useSelection } from '../contexts/SelectionContext';
 import { COPY } from '../copy';
 import { REWETTING, SEASONS, timelineAt } from '../utils/seasons';
@@ -18,7 +22,9 @@ export const hasSeasonBar = variable => variable != null;
 /** Bottom bar that steps the map through the seasons. */
 export default function BottomBar() {
   const { variable, season, withData, selectSeason } = useSelection();
+  const phone = usePhone();
   if (!hasSeasonBar(variable)) return null;
+  if (phone) return <PhoneSeasonBar season={season} withData={withData} selectSeason={selectSeason} />;
 
   const value = SEASONS.findIndex(s => s.key === season);
   const handleChange = (_, index) => selectSeason(SEASONS[index].key);
@@ -49,6 +55,77 @@ export default function BottomBar() {
     </div>
   );
 }
+
+/** The season a step of `by` from `index` lands on, held to the first and last season. */
+export const stepSeason = (index, by) => Math.min(SEASONS.length - 1, Math.max(0, index + by));
+
+/**
+ * The season bar across the foot of a phone screen: the current season named above the stops,
+ * which a tap or a drag moves along, a step button at each end, and the re-wetting as a line
+ * across the stops with its dates under them.
+ */
+function PhoneSeasonBar({ season, withData, selectSeason }) {
+  const value = SEASONS.findIndex(s => s.key === season);
+  const current = SEASONS[value];
+  const select = index => selectSeason(SEASONS[index].key);
+  const empty = SEASONS.flatMap((s, index) => (withData.has(s.key) ? [] : [index]));
+  return (
+    <div className="bottom-bar season-bar-phone" role="group" aria-label="Season">
+      <button
+        type="button"
+        className="season-step"
+        aria-label="Previous season"
+        disabled={value <= 0}
+        onClick={() => select(stepSeason(value, -1))}
+      >
+        <ChevronLeftIcon />
+      </button>
+      <div className="season-middle">
+        <div className="season-current" aria-hidden="true">
+          {current?.label}
+          {current && !withData.has(current.key) && <span className="season-no-data">no data</span>}
+        </div>
+        <div className="season-track">
+          <div className="rewetting-mark" style={{ left: `${rewettingAt}%` }} title={COPY.rewetting.title} aria-hidden="true" />
+          <Slider
+            min={0}
+            max={SEASONS.length - 1}
+            step={1}
+            marks
+            value={value}
+            onChange={(_, index) => select(index)}
+            valueLabelDisplay="off"
+            getAriaValueText={index => SEASONS[index].label + (withData.has(SEASONS[index].key) ? '' : ', no data')}
+            aria-label="Season"
+            sx={{ ...sliderSx(value, empty), ...phoneSliderSx }}
+          />
+        </div>
+        <div className="season-notes">
+          <span className="season-rewetting" style={{ left: `${rewettingAt}%` }} title={COPY.rewetting.title}>
+            {COPY.rewetting.label} {COPY.rewetting.when}
+          </span>
+        </div>
+      </div>
+      <button
+        type="button"
+        className="season-step"
+        aria-label="Next season"
+        disabled={value >= SEASONS.length - 1}
+        onClick={() => select(stepSeason(value, 1))}
+      >
+        <ChevronRightIcon />
+      </button>
+    </div>
+  );
+}
+
+// On a phone the stops sit in a 28px band, the thumb a 22px target that a touch can take.
+const phoneSliderSx = {
+  padding: '13px 0',
+  '@media (pointer: coarse)': { padding: '13px 0' },
+  '& .MuiSlider-thumb': { width: 22, height: 22, backgroundColor: theme.accent, border: `2px solid ${theme.active}` },
+  '& .MuiSlider-mark': { width: 4, height: 4, borderRadius: '50%', backgroundColor: theme.accent },
+};
 
 // The framework's slider styling: the track hidden, a teal thumb, every stop a teal mark,
 // the labels white and the selected label light teal and bold; the stops of seasons without data dimmed.

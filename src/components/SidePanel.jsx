@@ -13,6 +13,8 @@ import { theme } from '../theme';
 import { VARIABLES } from '../utils/selection';
 import { hasSeasonBar } from './BottomBar';
 import { useHoverPopup } from '../utils/hoverPopup';
+import { usePhone } from '../utils/phone';
+import TopBar from './Panels/TopBar';
 
 const spacingSx = {
   color: theme.accent,
@@ -37,6 +39,29 @@ export default function SidePanel() {
   const close = () => setActivePanel(null);
   // The 3D layers follow the variable chosen: its depths, or one layer at the ground.
   const chooseVariable = key => selectVariable(key);
+  const choices = (offered ?? VARIABLES).map(v => ({ value: v.key, label: v.label }));
+
+  // A phone takes the rail's controls as a bar across the top of the screen.
+  const phone = usePhone();
+  if (phone) {
+    return (
+      <TopBar
+        variable={variable}
+        variableLabel={variableLabel}
+        option={option}
+        options={options}
+        choices={choices}
+        view={view}
+        variables={variables}
+        activePanel={activePanel}
+        onPanel={handlePanelClick}
+        onClose={close}
+        selectVariable={chooseVariable}
+        selectOption={selectOption}
+        hasTimeline={hasSeasonBar(variable)}
+      />
+    );
+  }
 
   return (
     <div className="side-panel">
@@ -97,7 +122,7 @@ export default function SidePanel() {
       {variables.open && (
         <ChoicePanel
           title="Variable"
-          choices={(offered ?? VARIABLES).map(v => ({ value: v.key, label: v.label }))}
+          choices={choices}
           selected={variable}
           onSelect={chooseVariable}
           onClose={variables.close}

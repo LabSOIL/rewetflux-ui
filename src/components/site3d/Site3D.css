@@ -232,3 +232,94 @@
     font-size: 0.75rem;
     line-height: 1.5;
 }
+
+/* The phone layout: the bars at the top and bottom set --phone-top and --phone-bottom on the app.
+   Gestures on the scene stay the scene's: the page neither scrolls nor zooms under them. */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+    .site3d-canvas,
+    .site3d-profile,
+    .site3d-tooltip,
+    .site3d-map-tooltip {
+        touch-action: none;
+    }
+
+    /* A fingertip's target, at least 44px across, round each cut handle */
+    .site3d-cut-handle::before {
+        content: '';
+        position: absolute;
+        inset: -7px;
+        border-radius: 50%;
+    }
+
+    .site3d-cut-turn::before {
+        inset: -9px;
+    }
+
+    /* The depth labels, chosen by a tap: taller, with a target reaching 44px */
+    .site3d-label-button {
+        padding: 6px 10px;
+    }
+
+    /* A depth label turned to the left of its point, as far from it as on the right */
+    .site3d-label.site3d-depth-label.site3d-label-left {
+        margin-left: -20px;
+    }
+
+    .site3d-label-button::before {
+        content: '';
+        position: absolute;
+        inset: -6px -4px;
+    }
+
+    /* A tapped reading sits above the point it read, clear of the finger */
+    .site3d-tooltip {
+        transform: translate(-50%, calc(-100% - 14px));
+        max-width: calc(100vw - 24px);
+        white-space: normal;
+    }
+
+    /* The profile across the scene, above the attribution over the bars at the bottom */
+    .site3d-profile {
+        left: 8px;
+        right: auto;
+        bottom: calc(var(--phone-bottom, 0px) + 26px);
+        padding: 4px 10px;
+    }
+
+    .site3d-profile-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        min-height: 36px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+    }
+
+    .site3d-profile-note {
+        margin-left: 0;
+    }
+
+    /* The fold mark: a chevron that points down while open and up while folded */
+    .site3d-profile-fold {
+        width: 8px;
+        height: 8px;
+        margin-left: auto;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translateY(-2px) rotate(45deg);
+    }
+
+    .site3d-profile.folded .site3d-profile-fold {
+        transform: translateY(2px) rotate(-135deg);
+    }
+
+    /* Just above the controls at the bottom right; the profile stands above it */
+    .site3d-attribution {
+        bottom: var(--phone-bottom, 2px);
+    }
+}
