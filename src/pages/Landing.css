@@ -240,9 +240,42 @@
 }
 
 .landing-credit {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   margin: 0;
+  line-height: 1.25;
   font-size: var(--font-size-small);
   color: color-mix(in srgb, var(--white) 55%, transparent);
+}
+
+/* The season the footage shows, on the line over the credit, brighter and heavier than it: the two names
+   stacked in one place, the one shown turning at the middle of the footage's dissolve with a 2 s
+   cross-fade. */
+.landing-footage-season {
+  display: grid;
+  color: var(--white);
+  font-weight: 600;
+}
+
+.landing-footage-season > span {
+  grid-area: 1 / 1;
+  transition: opacity 2s ease-in-out;
+}
+
+.landing-footage-winter,
+.landing-footage-season-winter .landing-footage-summer {
+  opacity: 0;
+}
+
+.landing-footage-season-winter .landing-footage-winter {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-footage-season > span {
+    transition: none;
+  }
 }
 
 .landing-credit a {

@@ -73,11 +73,14 @@ python3 scripts/terrain.py
 ```
 
 The landing page's background loop, `src/assets/balmoos.mp4`, is the project's drone lidar footage of
-the site: summer at the left and winter at the right of one frame, which the two flights' identical
-camera paths let meet at a soft seam. It is the calmest 12 s of the flight slowed to half speed with
-interpolated frames, its last 3 s dissolved into its first, at 960x540, 30 fps and about 4.4 MB in one
-H.264 file. Its first frame, `src/assets/balmoos.jpg`, shows at once and cross-fades into the video
-once it plays; both are bundled, so a changed file gets a new name and no browser keeps a stale copy.
+the site, full frame: the summer flight dissolves into the winter flight and back, which the two
+flights' identical camera paths let turn in place. It is the calmest 12 s of the flight slowed to a
+third of its speed with interpolated frames, an 8 s dissolve each way, its last 4 s dissolved into its
+first, at 960x540, 30 fps, 32 s and about 5 MB in one H.264 file. Its first frame,
+`src/assets/balmoos.jpg`, shows at once and cross-fades into the video once it plays; both are
+bundled, so a changed file gets a new name and no browser keeps a stale copy. The caption beside the
+pause button names the season the footage shows, as the map names it, turning at the middle of each
+dissolve; `src/pages/footage.js` holds the loop's dissolve times, which change with the video.
 
 `scripts/flyover/` renders an earlier background loop, made in place of footage: a drone's view
 of the site about 250 m up, rendered from swisstopo data, not filmed. It glides slowly in one straight

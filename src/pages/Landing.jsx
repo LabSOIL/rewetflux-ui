@@ -12,12 +12,13 @@ import { LOGOS } from './partners';
 import { COPY } from '../copy';
 import { animates, expandToWindow, prefersReducedMotion } from './expand';
 import { usePhone } from '../utils/phone';
+import { FOOTAGE_SEASONS, winterShare } from './footage';
 import './Landing.css';
 import backgroundVideo from '../assets/balmoos.mp4';
 import backgroundPoster from '../assets/balmoos.jpg';
 
 /**
- * The looping drone lidar footage of the site behind the page, summer and winter side by side, as
+ * The looping drone lidar footage of the site behind the page, turning from summer to winter and back, as
  * H.264, which every browser plays, and its first frame as a still that shows until it plays. Both
  * are bundled, so each change of either gets a new name and no browser keeps a stale copy. When the
  * video fails to load, the still stays.
@@ -37,6 +38,8 @@ function useBackgroundVideo() {
   const [playing, setPlaying] = useState(false);
   // Set once the video plays with frames to spare, when it fades in over the still.
   const [shown, setShown] = useState(false);
+  // Whether the footage shows winter: past the middle of a dissolve into it, read as it plays.
+  const [winter, setWinter] = useState(false);
 
   // React sets `muted` as a property after the element exists, which some browsers do not count
   // for autoplay, so the video is muted and started here.
@@ -74,13 +77,14 @@ function useBackgroundVideo() {
           onPlay={() => setPlaying(true)}
           onPlaying={() => setShown(true)}
           onPause={() => setPlaying(false)}
+          onTimeUpdate={event => setWinter(winterShare(event.currentTarget.currentTime) >= 0.5)}
           onError={() => setFailed(true)}
         />
       )}
       <div className="landing-background-shade" />
     </div>
   );
-  return { element, failed, playing, toggle };
+  return { element, failed, playing, toggle, winter };
 }
 
 export default function Landing() {
@@ -161,7 +165,14 @@ export default function Landing() {
                 {video.playing ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
               </button>
             )}
-            <p className="landing-credit">Drone lidar of the site, June and December 2025</p>
+            {/* The season the footage shows, over the credit for it. */}
+            <p className="landing-credit">
+              <span className={`landing-footage-season${video.winter ? ' landing-footage-season-winter' : ''}`}>
+                <span className="landing-footage-summer">{FOOTAGE_SEASONS.summer}</span>
+                <span className="landing-footage-winter">{FOOTAGE_SEASONS.winter}</span>
+              </span>
+              <span>Drone lidar of the site</span>
+            </p>
           </div>
           <div className="landing-logos">
             {LOGOS.map(f => (

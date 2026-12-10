@@ -196,7 +196,8 @@ const markStyle = {
   pointerEvents: 'none',
   zIndex: 1,
 };
-const keyStyle = { position: 'absolute', top: -6, right: -42 };
+// On the re-wetting label's line, at the bar's corner.
+const keyStyle = { position: 'absolute', top: 0, right: -42, fontSize: FONT_SIZE.small, lineHeight: 1.2 };
 const lineStyle = { flex: 1, borderLeft: `2px dotted ${theme.accentText}`, opacity: 0.8 };
 const markTextStyle = { color: theme.accentText, fontSize: FONT_SIZE.small, lineHeight: 1.2, whiteSpace: 'nowrap' };
 
