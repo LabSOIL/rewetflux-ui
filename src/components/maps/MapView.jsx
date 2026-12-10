@@ -1,4 +1,5 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
 import { MapContainer, Pane, ScaleControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CatchmentLayers } from './Catchment';
@@ -10,6 +11,7 @@ import { REOPEN_MARGIN, mercator, withinGround } from '../site3d/geo';
 import { mapViewOf, useView, zoomFor } from '../../contexts/ViewContext';
 import { PHONE_SCALE_MAX_WIDTH, SCALE_MAX_WIDTH, areaColour } from './mapStyle';
 import { usePhone } from '../../utils/phone';
+import { announceDrawn, announceFramed, boxOf } from '../../pages/handoff';
 import './MapView.css';
 
 const Site3D = lazy(() => import('../site3d/Site3D'));
@@ -154,6 +156,40 @@ function ReopenScene() {
   return null;
 }
 
+// Tells a card flying in from the landing page where the map framed the site, and when the map, or
+// the scene over it, has drawn: the scene once it shows, the map once its tiles load.
+const DRAWN_FALLBACK_MS = 1500;
+function HandOff({ extent }) {
+  const map = useMap();
+  const view = useView();
+  const framed = useRef(false);
+  useEffect(() => {
+    if (framed.current) return;
+    framed.current = true;
+    announceFramed(boxOf(map, extent));
+  }, [map, extent]);
+  const scene = view?.mode === '3d';
+  const shown = Boolean(view?.shown);
+  useEffect(() => {
+    if (scene && !shown) return undefined;
+    const drawn = () => announceDrawn(boxOf(map, extent));
+    // The scene counts as shown once it has faded in over the map.
+    if (scene) {
+      drawn();
+      return undefined;
+    }
+    const tiles = [];
+    map.eachLayer(layer => layer instanceof L.TileLayer && tiles.push(layer));
+    tiles.forEach(layer => layer.once('load', drawn));
+    const timer = setTimeout(drawn, DRAWN_FALLBACK_MS);
+    return () => {
+      clearTimeout(timer);
+      tiles.forEach(layer => layer.off('load', drawn));
+    };
+  }, [map, extent, scene, shown]);
+  return null;
+}
+
 function SiteOpeningView({ extent }) {
   const map = useMap();
   useEffect(() => {
@@ -202,6 +238,7 @@ export default function MapView({
         maxBoundsViscosity={1.0}
       >
         <SiteOpeningView extent={extent} />
+        <HandOff extent={extent} />
         <Prepare3D />
         <ReturnView />
         <ReopenScene />

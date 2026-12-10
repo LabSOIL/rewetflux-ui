@@ -6,8 +6,11 @@ const FIT_PADDING = [20, 20];
 const COVERAGE_MARGIN = 0.02;
 // Space in px kept between a view's edge and a panel that reaches into the map from that edge.
 const PANEL_CLEARANCE = 10;
-// On the phone layout, the padding at the sides of a view, in px, where no panel reaches in.
-const PHONE_SIDE_PADDING = 12;
+// On the phone layout, the padding at each side of a view where no panel reaches in, as a share of
+// its width: room enough that the site opens with some of its surroundings about it.
+const PHONE_SIDE_SHARE = 0.15;
+// On the phone layout, the band under the top bar the legend takes, in px, which the site opens below.
+const PHONE_LEGEND_ROOM = 80;
 
 // A panel's box, or null when it is not in the page or not drawn (hidden, or empty, has no size).
 function drawn(panel) {
@@ -66,7 +69,7 @@ export function phoneInsets(element) {
 /** The panels' reach into the map as `panelReach` gives it, or on the phone layout the bars' (`phoneInsets`). */
 export function openingReach(map) {
   if (!isPhone()) return panelReach(map);
-  return { right: 0, ...phoneInsets(map.getContainer()) };
+  return { right: 0, width: map.getContainer().clientWidth, ...phoneInsets(map.getContainer()) };
 }
 
 /**
@@ -76,8 +79,8 @@ export function openingReach(map) {
 export function clearOfPanels(reach) {
   if (reach.top != null) {
     return {
-      paddingTopLeft: [PHONE_SIDE_PADDING, reach.top + PANEL_CLEARANCE],
-      paddingBottomRight: [PHONE_SIDE_PADDING + reach.right, reach.bottom + PANEL_CLEARANCE],
+      paddingTopLeft: [PHONE_SIDE_SHARE * (reach.width ?? 0), reach.top + PHONE_LEGEND_ROOM + PANEL_CLEARANCE],
+      paddingBottomRight: [PHONE_SIDE_SHARE * (reach.width ?? 0) + reach.right, reach.bottom + PANEL_CLEARANCE],
     };
   }
   return {
@@ -93,7 +96,7 @@ export function clearOfPanels(reach) {
  * Switzerland fits, so the map can zoom out to the country but no further.
  */
 export function applySiteOpeningView(map, siteExtent, reach) {
-  map.fitBounds(L.latLngBounds(siteExtent), { animate: false, ...clearOfPanels(reach) });
+  fitting(map, reach, () => map.fitBounds(L.latLngBounds(siteExtent), { animate: false, ...clearOfPanels(reach) }));
   const coverage = L.latLngBounds(SWITZERLAND_BOUNDS);
   map.setMaxBounds(coverage.pad(COVERAGE_MARGIN));
   map.setMinZoom(map.getBoundsZoom(coverage, false, FIT_PADDING));
@@ -101,5 +104,18 @@ export function applySiteOpeningView(map, siteExtent, reach) {
 
 /** Flies the map to `bounds` for one-second animation, clear of the panels as they are now drawn. */
 export function flyToClearOfPanels(map, bounds) {
-  map.flyToBounds(bounds, { duration: 1, ...clearOfPanels(openingReach(map)) });
+  const reach = openingReach(map);
+  fitting(map, reach, () => map.flyToBounds(bounds, { duration: 1, ...clearOfPanels(reach) }));
+}
+
+// Runs a fit of the site; on the phone layout (a reach with a `top`) at a fractional zoom, as on a
+// narrow screen a whole zoom level either side is twice or half the site.
+function fitting(map, reach, fit) {
+  const { zoomSnap } = map.options;
+  if (reach.top != null) map.options.zoomSnap = 0;
+  try {
+    fit();
+  } finally {
+    map.options.zoomSnap = zoomSnap;
+  }
 }

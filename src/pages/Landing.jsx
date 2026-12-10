@@ -4,13 +4,13 @@ import 'leaflet/dist/leaflet.css';
 import PauseIcon from '@mui/icons-material/Pause';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import SitePreview from './SitePreview';
+import SitePreview, { previewSiteBox } from './SitePreview';
 import { prepareWhenIdle } from '../components/site3d/prepareIdle';
 import { DEFAULT_BASEMAP_ID } from '../components/maps/basemap';
 import ProjectOverlay from './ProjectOverlay';
 import { LOGOS } from './partners';
 import { COPY } from '../copy';
-import { animates, expandToWindow, prefersReducedMotion } from './expand';
+import { animates, flyIntoMap, prefersReducedMotion } from './expand';
 import { usePhone } from '../utils/phone';
 import { FOOTAGE_SEASONS, winterShare } from './footage';
 import './Landing.css';
@@ -98,15 +98,15 @@ export default function Landing() {
   const [aboutFrom, setAboutFrom] = useState(null);
   const closeAbout = useCallback(() => setAboutFrom(null), []);
 
-  // A plain click grows the map card to fill the window before the map opens, or fades it in over
-  // the window for a visitor who asks for reduced motion; a click that opens a new tab or window
-  // follows the link at once.
+  // A plain click opens the map under the card, which flies onto the site where the map frames it
+  // and fades into the map once that has drawn; a click that opens a new tab or window follows the
+  // link at once.
   const openMap = event => {
     const card = event.currentTarget;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!animates(card)) return;
     event.preventDefault();
-    expandToWindow(card, () => navigate('/map'));
+    flyIntoMap(card, previewSiteBox(card), () => navigate('/map'));
   };
 
   return (

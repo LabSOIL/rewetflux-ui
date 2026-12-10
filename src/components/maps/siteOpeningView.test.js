@@ -51,10 +51,11 @@ function appWith({ card = true, bar = true, basemap = false } = {}) {
 
 function fakeMap({ fittedZoom = 14, switzerlandZoom = 8, container = appWith() } = {}) {
   const calls = {};
-  return {
+  const map = {
     calls,
+    options: { zoomSnap: 1 },
     getContainer: () => container,
-    fitBounds: (b, o) => { calls.fit = [b, o]; },
+    fitBounds: (b, o) => { calls.fit = [b, o, map.options.zoomSnap]; },
     flyToBounds: (b, o) => { calls.fly = [b, o]; },
     setMaxBounds: (b) => { calls.max = b; },
     setMinZoom: (z) => { calls.minZoom = z; },
@@ -64,6 +65,7 @@ function fakeMap({ fittedZoom = 14, switzerlandZoom = 8, container = appWith() }
       return switzerlandZoom;
     },
   };
+  return map;
 }
 
 describe('applySiteOpeningView', () => {
@@ -82,6 +84,21 @@ describe('applySiteOpeningView', () => {
     const [right, bottom] = map.calls.fit[1].paddingBottomRight;
     expect(right).toBeGreaterThanOrEqual(REACH.right);
     expect(bottom).toBeGreaterThanOrEqual(REACH.bottom);
+  });
+
+  it('on the phone layout fits at a fractional zoom, below the legend, and restores the snapping after', () => {
+    const map = fakeMap();
+    applySiteOpeningView(map, siteExtent, { top: 56, bottom: 150, right: 0 });
+    const [, options, snap] = map.calls.fit;
+    expect(snap).toBe(0);
+    expect(map.options.zoomSnap).toBe(1);
+    expect(options.paddingTopLeft[1]).toBeGreaterThan(56 + 60);
+  });
+
+  it('fits at whole zooms off the phone layout', () => {
+    const map = fakeMap();
+    applySiteOpeningView(map, siteExtent, REACH);
+    expect(map.calls.fit[2]).toBe(1);
   });
 
   it('bounds panning to Switzerland padded by a small margin', () => {

@@ -1,3 +1,5 @@
+import { landingTransform, whenDrawn, whenFramed } from './handoff';
+
 /** The timing of a card growing into the page: quick out of the start, settling at the end. */
 export const EXPAND = { duration: 300, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
 
@@ -23,55 +25,57 @@ export function boxTransform(from, to) {
   return `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`;
 }
 
+// The card's flight onto the site on the map, and its fade into the map once that has drawn, in ms.
+export const LANDING = { duration: 650, easing: 'cubic-bezier(0.3, 0, 0, 1)' };
+const LANDED_FADE = 450;
+// How long the card waits on the map to frame the site, and then to draw, before it fades anyway.
+const FRAME_WAIT = 3000;
+const DRAW_WAIT = 6000;
+
 /**
- * Grows a copy of `card` from where it sits to cover the window, then calls `onCovered`, then fades
- * the copy out. For a visitor who asks for reduced motion, the copy fades in already covering the
- * window instead of growing. The copy lives on the body, outside React, so it outlasts the page that drew the card
- * and covers the next one while it mounts.
+ * Opens the map from the card that previews it: `open()` puts the map page under a copy of the card,
+ * the copy flies from where the card sits to where the map frames the site, carrying the site in the
+ * preview (`site`, its box in the card's own px) onto the site on the map at an even scale, and fades
+ * into the map once the map has drawn there, following the site if the map moved it meanwhile.
+ * Without a box for the site, or for a visitor who asks for reduced motion, the copy fades into the
+ * map where it sits. The copy lives on the body, outside React, so it outlasts the page that drew the card.
  */
-export function expandToWindow(card, onCovered) {
+export function flyIntoMap(card, site, open) {
+  // The card's untransformed size, and its scale now (it grows under the pointer): the copy starts
+  // at that scale, so it covers the card exactly.
   const box = card.getBoundingClientRect();
+  const scale = box.width / card.offsetWidth || 1;
+  const at = { left: box.left, top: box.top };
+  const start = `translate(0px, 0px) scale(${scale})`;
   const copy = card.cloneNode(true);
   copy.classList.add('landing-expander');
   copy.setAttribute('aria-hidden', 'true');
   Object.assign(copy.style, {
     position: 'fixed',
-    left: `${box.left}px`,
-    top: `${box.top}px`,
-    width: `${box.width}px`,
-    height: `${box.height}px`,
+    left: `${at.left}px`,
+    top: `${at.top}px`,
+    width: `${card.offsetWidth}px`,
+    height: `${card.offsetHeight}px`,
     margin: '0',
-    transform: 'none',
+    transform: start,
     transformOrigin: '0 0',
     transition: 'none',
     zIndex: '3000',
   });
   document.body.appendChild(copy);
-
-  const viewport = {
-    left: 0,
-    top: 0,
-    width: window.innerWidth,
-    height: window.innerHeight,
-  };
-  const cover = boxTransform(viewport, box);
-  const arrive = prefersReducedMotion()
-    ? copy.animate(
-        [
-          { transform: cover, opacity: 0 },
-          { transform: cover, opacity: 1 },
-        ],
-        { ...FADE, fill: 'forwards' },
-      )
-    : copy.animate([{ transform: 'none' }, { transform: cover }], { ...EXPAND, fill: 'forwards' });
-  arrive.finished
-    .then(() => {
-      onCovered();
-      return copy.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 250,
-        delay: 150,
-        fill: 'forwards',
-      }).finished;
+  // Listening before the map page mounts, so neither signal goes unheard.
+  const framed = whenFramed(FRAME_WAIT);
+  const drawn = framed.then(() => whenDrawn(DRAW_WAIT));
+  open();
+  const flies = Boolean(site) && !prefersReducedMotion();
+  framed
+    .then(target => {
+      if (target && flies) copy.animate([{ transform: start }, { transform: landingTransform(at, site, target) }], { ...LANDING, fill: 'forwards' });
+      return drawn.then(final => {
+        // Where the map moved the site after framing it, the copy follows it as it fades.
+        const follow = final && flies ? { transform: [landingTransform(at, site, target ?? final), landingTransform(at, site, final)] } : {};
+        return copy.animate({ opacity: [1, 0], ...follow }, { duration: LANDED_FADE, easing: 'ease-in-out', fill: 'forwards' }).finished;
+      });
     })
     .finally(() => copy.remove());
 }
