@@ -145,7 +145,7 @@ export function CatchmentLayers({
             </Polygon>
 
             {field && <ImageOverlay key={field.url} url={field.url} bounds={field.bounds} pane="fieldPane" />}
-            {/* On the phone layout a tap reads the points, the tower and the field. */}
+            {/* On the phone layout a tap reads the points and the field. */}
             {isActive && <TapReading valueAt={field?.valueAt ?? null} label={fieldLabel} />}
             {field && (
               <FieldHover

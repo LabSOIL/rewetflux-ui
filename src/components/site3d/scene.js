@@ -2,16 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { frameDecision } from './frames';
-import { bearing, densifyRing, innerPoint, insideRing, labelCorner, mercator, offsetThrough, ringCentre, ringSpan, viewCutAngle, viewFootprint, withinGround, LEAVE_MARGIN } from './geo';
+import { bearing, densifyRing, insideRing, labelCorner, mercator, offsetThrough, ringCentre, ringSpan, viewCutAngle, viewFootprint, withinGround, LEAVE_MARGIN } from './geo';
 import { detailView, needsDetail } from './detail';
-import { TOWER_HEIGHT, symbolScale } from './tower';
 import { theme } from '../../theme';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_FILL_PIXELS, MARKER_OUTER_PIXELS, areaColour, towerScale } from '../maps/mapStyle';
-import { getTowerIcon } from '../../data/tower';
-import { getTower } from '../../data';
+import { AREA_FILL_OPACITY, AREA_STROKE_PIXELS, MARKER_FILL_PIXELS, MARKER_OUTER_PIXELS, areaColour } from '../maps/mapStyle';
 import { isTap, startGesture, stepGesture } from './touch';
 import { isPhone } from '../../utils/phone';
 
@@ -20,8 +17,6 @@ const FOV = 30;
 const GROUND_SLAB = 3;
 const SLICE_SLAB = 1.2;
 const EDGE_STEP = 1.5;
-// The tower is drawn true to size close in, and never less than this many pixels tall further out.
-const TOWER_MIN_PIXELS = 56;
 // How far below the lowest ground along a cut the landscape's cut face reaches, in metres.
 const LANDSCAPE_FLOOR = 40;
 // The cut shows only on a tilted view: it turns on above the first tilt and off below the second, in radians.
@@ -47,12 +42,10 @@ const PICK_MS = 100;
 const DOT_PIXELS = MARKER_FILL_PIXELS;
 const DOT_RADIUS = 1.1;
 const EDGE_SCALE = MARKER_OUTER_PIXELS / MARKER_FILL_PIXELS;
-// How near the pointer must come to a dot's edge, or to the tower's upright, to hover it, in pixels.
+// How near the pointer must come to a dot's edge to hover it, in pixels.
 const HOVER_PIXELS = 6;
-const TOWER_HOVER_PIXELS = 14;
-// A tap reads a dot or the tower this near, in pixels, so a fingertip's target is at least 44 px across.
+// A tap reads a dot this near, in pixels, so a fingertip's target is at least 44 px across.
 const TAP_PIXELS = 18;
-const TOWER_TAP_PIXELS = 22;
 // A two-finger drag the screen's height tilts the view this many radians.
 const TOUCH_TILT = Math.PI;
 // On the phone layout the view's middle keeps within the ground by this share of its half extent.
@@ -227,7 +220,7 @@ function makeLabel(text, onClick) {
  * for a frame with `invalidate()`, and the frames run while a source keeps moving.
  */
 export class SiteScene {
-  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, zoomOf, detail, insets = null, onGroundScale, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
+  constructor(container, { terrain, ring, grid, coverage, positions, surroundings, spacing, flat, layers = true, detail, insets = null, onGroundScale, onPastGround, onHover, onPick, onCompass, onCutSamples, onCut }) {
     this.container = container;
     // How far bars over the scene reach in from its top and bottom, `{ top, bottom }` in px, or
     // null: the opening view frames the site in the band between them.
@@ -242,7 +235,6 @@ export class SiteScene {
     this.onPick = onPick;
     this.onCompass = onCompass;
     // The map zoom for a ground resolution in metres per pixel, and a listener for that resolution.
-    this.zoomOf = zoomOf;
     this.onGroundScale = onGroundScale;
     this.groundScale = null;
     // The finer basemap for the view on screen, drawn over the surroundings' base: `detail` gives
@@ -337,8 +329,6 @@ export class SiteScene {
     this.centre = ringCentre(ring);
     this.reach = Math.max(...ring.map(([e, n]) => Math.hypot(e - this.centre[0], n - this.centre[1])));
     this.edge = densifyRing(ring, EDGE_STEP);
-    const tower = getTower();
-    this.towerAt = tower ? this.terrain.frame.toLocal(...tower) : innerPoint(ring);
 
     this.buildGround(grid, coverage);
     this.buildSurroundings(surroundings);
@@ -607,61 +597,10 @@ export class SiteScene {
     this.invalidate();
   }
 
-  /** Stands the tower, a geometry in metres with its foot at the origin, where the data places it, else at a point inside the polygon near its centre. */
-  setTower(geometry) {
-    const material = this.track(new THREE.MeshLambertMaterial({ color: theme.tower }), 'basemap');
-    material.clippingPlanes = this.surface.material.clippingPlanes;
-    this.tower = new THREE.Mesh(geometry, material);
-    const [e, n] = this.towerAt;
-    this.tower.position.set(e, this.terrain.heightAt(e, n), -n);
-    this.tower.userData = { kind: 'tower', name: 'Tower' };
-    this.scene.add(this.tower);
-    // While the scene stands in for the map, the map's own tower icon, its foot on the spot.
-    const icon = getTowerIcon();
-    const holder = document.createElement('div');
-    holder.className = 'site3d-tower-icon';
-    const image = document.createElement('img');
-    image.src = icon.url;
-    image.alt = '';
-    holder.append(image);
-    this.towerIcon = new CSS2DObject(holder);
-    this.towerIcon.position.copy(this.tower.position);
-    this.towerIcon.userData = { layout: icon, image, scale: null };
-    this.scene.add(this.towerIcon);
-    this.invalidate();
-  }
-
   // The ground's metres per screen pixel, looking straight down from the camera's distance.
   metresPerPixel() {
     const height = this.container.clientHeight || 1;
     return (2 * this.currentView().radius * Math.tan((FOV / 2) * (Math.PI / 180))) / height;
-  }
-
-  // The tower as the map draws it while the layers are off and the view looks straight down: its
-  // icon at the map's size for the zoom, or nothing where the map hides it; tilted, or with the
-  // layers on, the model.
-  placeTowerIcon() {
-    if (!this.towerIcon) return;
-    const map = !this.layersShown && this.currentView().polar < FLAT;
-    const scale = map && this.zoomOf ? towerScale(this.zoomOf(this.metresPerPixel())) : null;
-    this.tower.visible = !map;
-    this.towerIcon.visible = scale != null;
-    const { layout, image } = this.towerIcon.userData;
-    if (scale == null || scale === this.towerIcon.userData.scale) return;
-    this.towerIcon.userData.scale = scale;
-    const [width, height] = layout.size.map(v => v * scale);
-    image.width = width;
-    image.height = height;
-    image.style.left = `${-layout.anchor[0] * scale}px`;
-    image.style.top = `${-layout.anchor[1] * scale}px`;
-  }
-
-  // The tower keeps its minimum height on screen however far the camera is.
-  scaleTower() {
-    if (!this.tower) return;
-    const distance = this.camera.position.distanceTo(this.tower.position);
-    const viewport = this.container.clientHeight || 1;
-    this.tower.scale.setScalar(symbolScale(TOWER_HEIGHT, distance, FOV, viewport, TOWER_MIN_PIXELS));
   }
 
   // The dots, and the markers on the layers, keep the 2D markers' size on screen, each resting on
@@ -691,10 +630,10 @@ export class SiteScene {
     }
   }
 
-  // The dot or tower within a few pixels of the pointer on screen, nearest first, so neither has
-  // to be hit exactly: a dot within its radius and `slop`, the tower within `towerSlop` of its upright.
+  // The dot within a few pixels of the pointer on screen, nearest first, so none has to be hit
+  // exactly: a dot within its radius and `slop`.
   // The hit carries the point it read, `world`, in scene coordinates.
-  pickNear(ndc, slop = HOVER_PIXELS, towerSlop = TOWER_HOVER_PIXELS) {
+  pickNear(ndc, slop = HOVER_PIXELS) {
     const width = this.container.clientWidth || 1;
     const height = this.container.clientHeight || 1;
     const px = (ndc.x + 1) * width / 2;
@@ -716,32 +655,7 @@ export class SiteScene {
         best = { gap, hit: dot.userData, anchor: [at[0], at[1] - MARKER_OUTER_PIXELS + 1.5], world: world.clone() };
       }
     }
-    if (this.towerIcon?.visible) {
-      const foot = screen(this.towerIcon.position);
-      const { layout, scale } = this.towerIcon.userData;
-      if (foot) {
-        const left = foot[0] - layout.anchor[0] * scale;
-        const top = foot[1] - layout.anchor[1] * scale;
-        const dx = Math.max(left - px, 0, px - (left + layout.size[0] * scale));
-        const dy = Math.max(top - py, 0, py - (top + layout.size[1] * scale));
-        const gap = Math.hypot(dx, dy) - slop;
-        // The map's label for the tower sits at the icon's top.
-        if (gap <= 0 && (!best || gap < best.gap)) {
-          best = { gap, hit: this.tower.userData, anchor: [foot[0], top], world: this.towerIcon.position.clone() };
-        }
-      }
-    }
-    if (this.tower?.visible) {
-      const foot = screen(this.tower.position);
-      const top = screen(this.tower.position.clone().add(new THREE.Vector3(0, TOWER_HEIGHT * this.tower.scale.y, 0)));
-      if (foot && top) {
-        const [dx, dy] = [top[0] - foot[0], top[1] - foot[1]];
-        const t = Math.max(0, Math.min(1, ((px - foot[0]) * dx + (py - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
-        const gap = Math.hypot(foot[0] + t * dx - px, foot[1] + t * dy - py) - towerSlop;
-        if (gap <= 0 && (!best || gap < best.gap)) best = { gap, hit: this.tower.userData, anchor: top, world: this.tower.position.clone() };
-      }
-    }
-    // The anchor is where the 2D map's hover label would sit: above the marker, or over the tower.
+    // The anchor is where the 2D map's hover label would sit: above the marker.
     return best && { ...best.hit, anchor: best.anchor, world: best.world };
   }
 
@@ -1779,9 +1693,7 @@ export class SiteScene {
     this.aimMoveHandles();
     this.placeDepthLabels();
     if (isPhone()) this.keepLabelsOnScreen();
-    this.scaleTower();
     this.scaleDots();
-    this.placeTowerIcon();
     // A scale holds only looking straight down; tilted, the ground's scale changes across the view, so none is given.
     const groundScale = this.currentView().polar < FLAT ? this.metresPerPixel() : null;
     if (groundScale == null ? this.groundScale != null : this.groundScale == null || Math.abs(groundScale / this.groundScale - 1) > 0.002) {
@@ -1805,14 +1717,13 @@ export class SiteScene {
     this.onHover?.(hit && { ...hit, clientX: this.pointer.x, clientY: this.pointer.y });
   }
 
-  pick(ndc, slop = HOVER_PIXELS, towerSlop = TOWER_HOVER_PIXELS) {
-    const near = this.pickNear(ndc, slop, towerSlop);
+  pick(ndc, slop = HOVER_PIXELS) {
+    const near = this.pickNear(ndc, slop);
     if (near) return near;
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, this.camera);
     const targets = [
       ...this.dots,
-      ...(this.tower ? [this.tower] : []),
       ...(this.layersShown ? (this.probeParts ?? []).flatMap(p => p.beads) : []),
       this.surface,
       ...this.slices.filter(s => s.group.visible).map(s => s.mesh),
@@ -2007,7 +1918,7 @@ export class SiteScene {
     if (!this.steering || this.flight) return;
     const width = this.container.clientWidth || 1;
     const height = this.container.clientHeight || 1;
-    const hit = this.pick(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), TAP_PIXELS, TOWER_TAP_PIXELS);
+    const hit = this.pick(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), TAP_PIXELS);
     if (hit?.kind === 'slice' || hit?.kind === 'probe') this.onPick?.(hit.depth);
     this.setTapped(hit);
   }
@@ -2053,7 +1964,7 @@ export class SiteScene {
       const width = this.container.clientWidth || 1;
       const height = this.container.clientHeight || 1;
       const ndc = new THREE.Vector2((at[0] / width) * 2 - 1, 1 - (at[1] / height) * 2);
-      const hit = this.pick(ndc, TAP_PIXELS, TOWER_TAP_PIXELS);
+      const hit = this.pick(ndc, TAP_PIXELS);
       if (!hit?.world) {
         this.setTapped(null);
         return;

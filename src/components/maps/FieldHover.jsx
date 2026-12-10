@@ -6,8 +6,6 @@ import { usePhone } from '../../utils/phone';
 
 // How near a tap must land to a marker's edge, in px, to read it: a fingertip's target 44px across or more.
 export const TAP_REACH = 22 - MARKER_OUTER_PIXELS;
-// ...and to the tower's foot, which its icon stands over.
-export const TOWER_TAP_REACH = 30;
 
 /**
  * The nearest of `targets`, each `{ at: [x, y], reach }` in px, whose reach takes in `point`, or
@@ -65,8 +63,8 @@ export default function FieldHover({ valueAt, label, points }) {
 }
 
 /**
- * On the phone layout, a tap reads what the mouse hover reads: the label of the point or the
- * tower within a fingertip of the tap, else the field's value under it (`valueAt` and `label`,
+ * On the phone layout, a tap reads what the mouse hover reads: the label of the point within a
+ * fingertip of the tap, else the field's value under it (`valueAt` and `label`,
  * when a field shows), and keeps it until the next tap, which reads anew or, on nothing, clears it.
  */
 export function TapReading({ valueAt = null, label = null }) {
@@ -84,11 +82,11 @@ export function TapReading({ valueAt = null, label = null }) {
     const tap = event => {
       const layers = [];
       map.eachLayer(layer => {
-        if (layer.getTooltip?.() && !layer.getTooltip().options.permanent && layer.getLatLng) layers.push(layer);
+        if (layer instanceof L.CircleMarker && layer.getTooltip() && !layer.getTooltip().options.permanent) layers.push(layer);
       });
       const targets = layers.map(layer => ({
         at: map.latLngToContainerPoint(layer.getLatLng()),
-        reach: layer instanceof L.CircleMarker ? layer.getRadius() + TAP_REACH : TOWER_TAP_REACH,
+        reach: layer.getRadius() + TAP_REACH,
       }));
       const hit = nearestWithin(
         targets.map(({ at, reach }) => ({ at: [at.x, at.y], reach })),

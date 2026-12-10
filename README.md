@@ -72,16 +72,6 @@ node scripts/fields.mjs src/data/site.json fields/
 python3 scripts/terrain.py
 ```
 
-`scripts/tower.py` writes the tower model, `src/data/tower.glb`, from its CAD STEP file: the parts
-under 50 mm are dropped and the rest meshed to its outline and joins, 2.5 m tall. The 3D view stands
-it near the middle of the polygon, true to size close in and at least 56 px tall further out. The
-script also draws the 2D map's icon of it from the same mesh (`src/data/tower-icon.png`), shown at
-the same spot. It needs FreeCAD's Python modules, NumPy and Matplotlib:
-
-```bash
-python3 scripts/tower.py path/to/Tower.stp
-```
-
 The landing page's background loop, `src/assets/balmoos.mp4`, is the project's drone lidar footage of
 the site: summer at the left and winter at the right of one frame, which the two flights' identical
 camera paths let meet at a soft seam. It is the calmest 12 s of the flight slowed to half speed with

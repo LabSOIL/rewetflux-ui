@@ -103,6 +103,17 @@ describe('gaussianMap', () => {
   });
 });
 
+describe('gaussianMap solved once', () => {
+  const grid = mapGrid(MEADOW, { step: 2, buffer: 12 });
+  const [[x, y]] = MEADOW;
+
+  it('returns the field already solved for the same grid and points, and solves again for others', () => {
+    const first = gaussianMap(grid, [{ x: x + 20, y: y + 20, value: 3 }]);
+    expect(gaussianMap(mapGrid(MEADOW, { step: 2, buffer: 12 }), [{ x: x + 20, y: y + 20, value: 3 }])).toBe(first);
+    expect(gaussianMap(grid, [{ x: x + 20, y: y + 20, value: 4 }])).not.toBe(first);
+  });
+});
+
 describe('mapSampler', () => {
   const grid = mapGrid(MEADOW, { step: 2, buffer: 12 });
   const z = gaussianMap(grid, POINTS);

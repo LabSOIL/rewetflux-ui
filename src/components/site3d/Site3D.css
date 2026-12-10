@@ -215,18 +215,6 @@
     background: var(--map-underlay);
 }
 
-/* The map's tower icon in the scene: a point at the tower's foot, the image placed from its anchor. */
-.site3d-tower-icon {
-    width: 0;
-    height: 0;
-    pointer-events: none;
-}
-
-.site3d-tower-icon img {
-    position: absolute;
-    filter: drop-shadow(0 0 1px var(--white)) drop-shadow(0 0 1px var(--white));
-}
-
 /* The scale bar takes the type the map's container gives its own. */
 .site3d-scale {
     font-size: 0.75rem;

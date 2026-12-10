@@ -3,7 +3,6 @@ import { MapContainer, Pane, ScaleControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CatchmentLayers } from './Catchment';
 import { BaseLayers, BaseSwitcher, DEFAULT_BASEMAP_ID } from './Layers';
-import TowerMarker from './TowerMarker';
 import ViewControls from './ViewControls';
 import { MAX_ZOOM, washesSite } from './basemap';
 import { applySiteOpeningView, openingReach } from './siteOpeningView';
@@ -227,7 +226,6 @@ export default function MapView({
           redoxMax={redoxMax}
           areaWash={washesSite(baseId)}
         />
-        <TowerMarker />
       </MapContainer>
       {view && view.mode !== '2d' && (
         <SceneBoundary onFail={view.failed3D}>

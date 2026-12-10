@@ -39,7 +39,7 @@
     height: 100dvh;
     /* The top bar, the season bar, the gap round the controls row and its basemap tile */
     --phone-bar: 56px;
-    --season-height: 72px;
+    --season-height: 86px;
     --phone-gap: 8px;
     --phone-tile: 48px;
     --safe-top: env(safe-area-inset-top, 0px);
@@ -61,6 +61,7 @@
   /* A phone held sideways: the season bar runs between the basemap tile and the reset button, in one row */
   @media (max-height: 500px) and (pointer: coarse) {
     .App {
+      --season-height: 72px;
       --phone-controls-bottom: calc((var(--season-height) - var(--phone-tile)) / 2 + var(--safe-bottom));
       --phone-bottom: calc(var(--season-height) + var(--safe-bottom));
     }

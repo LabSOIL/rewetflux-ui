@@ -94,6 +94,15 @@ describe('BottomBar', () => {
     expect(opacity).toEqual(['0.45', '0.45', '0.45', '1', '1', '0.45', '0.45', '0.45']);
   });
 
+  it('rings each stop teal where the variable has a value that season and grey where it has none', async () => {
+    await render(temperature);
+    const rings = [...container.querySelectorAll('.MuiSlider-mark')].map(m => getComputedStyle(m).borderColor);
+    const [teal, grey] = [rings[3], rings[0]];
+    expect(teal).not.toBe(grey);
+    expect(rings).toEqual([grey, grey, grey, teal, teal, grey, grey, grey]);
+    expect(container.querySelector('.season-key').textContent).toBe('Data for chosen variableData for other variables only');
+  });
+
   it('shows the selected label light teal and bold', async () => {
     await render({ ...temperature, season: '2025-winter' });
     const selected = [...container.querySelectorAll('.MuiSlider-markLabel')].find(l => l.textContent === 'Winter 2025/26');
@@ -107,9 +116,9 @@ describe('BottomBar', () => {
     expect(opacity === '' || opacity === '1').toBe(true);
   });
 
-  it('writes only the re-wetting mark and the seasons on the bar', async () => {
+  it('writes only the re-wetting mark, the key and the seasons on the bar', async () => {
     await render(temperature);
-    expect(container.querySelector('.bottom-bar').textContent).toBe('Re-wetting Oct–Nov 2025' + ['Spring 2025', 'Summer 2025', 'Autumn 2025', 'Winter 2025/26', 'Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026/27'].join(''));
+    expect(container.querySelector('.bottom-bar').textContent).toBe('Re-wetting Oct–Nov 2025' + 'Data for chosen variableData for other variables only' + ['Spring 2025', 'Summer 2025', 'Autumn 2025', 'Winter 2025/26', 'Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026/27'].join(''));
   });
 });
 

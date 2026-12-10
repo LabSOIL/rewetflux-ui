@@ -8,8 +8,9 @@ import { COPY } from '../copy';
 import { REWETTING, SEASONS, timelineAt } from '../utils/seasons';
 import { FONT_SIZE, RADIUS, RAIL_WIDTH, theme } from '../theme';
 
-// One stop per season, evenly spaced in date order, as the data holds one value per season; a season
-// with no reading of the variable shown is dimmed and says so.
+// One stop per season, evenly spaced in date order, as the data holds one value per season. Each stop
+// is a ring, accent where the variable shown has a value that season and grey where it has none, whose
+// label is dimmed and says so; a key at the bar's corner names the two.
 const marksFor = withData =>
   SEASONS.map((season, index) => ({
     value: index,
@@ -39,6 +40,7 @@ export default function BottomBar() {
           </span>
           <span style={lineStyle} aria-hidden="true" />
         </div>
+        <DataKey style={keyStyle} />
         <Slider
         min={0}
         max={SEASONS.length - 1}
@@ -52,6 +54,21 @@ export default function BottomBar() {
         sx={sliderSx(value, SEASONS.flatMap((s, index) => (withData.has(s.key) ? [] : [index])))}
         />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The key to the stops' rings: the seasons with data of the variable shown, and those with data of
+ * other variables only, as every season has some.
+ */
+function DataKey({ className = '', style }) {
+  return (
+    <div className={`season-key ${className}`} style={style} aria-hidden="true">
+      <span className="season-ring has-data" />
+      Data for chosen variable
+      <span className="season-ring" />
+      Data for other variables only
     </div>
   );
 }
@@ -104,6 +121,7 @@ function PhoneSeasonBar({ season, withData, selectSeason }) {
           <span className="season-rewetting" style={{ left: `${rewettingAt}%` }} title={COPY.rewetting.title}>
             {COPY.rewetting.label} {COPY.rewetting.when}
           </span>
+          <DataKey className="season-key-phone" />
         </div>
       </div>
       <button
@@ -119,22 +137,34 @@ function PhoneSeasonBar({ season, withData, selectSeason }) {
   );
 }
 
+// A stop as a ring `size` px across, centred on its place: teal, and the panel's colour inside.
+const ringSx = size => ({
+  width: size,
+  height: size,
+  boxSizing: 'border-box',
+  borderRadius: '50%',
+  backgroundColor: theme.panel,
+  border: `2px solid ${theme.accent}`,
+  transform: 'translate(-50%, -50%)',
+});
+
 // On a phone the stops sit in a 28px band, the thumb a 22px target that a touch can take.
 const phoneSliderSx = {
   padding: '13px 0',
   '@media (pointer: coarse)': { padding: '13px 0' },
   '& .MuiSlider-thumb': { width: 22, height: 22, backgroundColor: theme.accent, border: `2px solid ${theme.active}` },
-  '& .MuiSlider-mark': { width: 4, height: 4, borderRadius: '50%', backgroundColor: theme.accent },
+  '& .MuiSlider-mark': ringSx(9),
 };
 
-// The framework's slider styling: the track hidden, a teal thumb, every stop a teal mark,
-// the labels white and the selected label light teal and bold; the stops of seasons without data dimmed.
+// The framework's slider styling: the track hidden, a teal thumb, every stop a ring (teal, or grey for a
+// season without data), the labels white and the selected label light teal and bold; the labels of
+// seasons without data dimmed.
 function sliderSx(selected, empty) {
   const label = index => `& .MuiSlider-markLabel[data-index="${index}"]`;
   const dimmed = Object.fromEntries(
     empty.flatMap(index => [
       [label(index), { opacity: 0.45, ...(index === selected && { color: theme.accentText, fontWeight: 'bold' }) }],
-      [`& .MuiSlider-mark[data-index="${index}"]`, { opacity: 0.45 }],
+      [`& .MuiSlider-mark[data-index="${index}"]`, { borderColor: theme.active }],
     ]),
   );
   return {
@@ -144,7 +174,7 @@ function sliderSx(selected, empty) {
     '& .MuiSlider-rail': { backgroundColor: theme.button },
     '& .MuiSlider-thumb': { backgroundColor: theme.accent, border: `2px solid ${theme.active}` },
     '& .MuiSlider-thumb:focus, & .MuiSlider-thumb:active, & .MuiSlider-thumb:hover': { boxShadow: 'none' },
-    '& .MuiSlider-mark': { backgroundColor: theme.accent },
+    '& .MuiSlider-mark': ringSx(11),
     '& .MuiSlider-markLabel': { color: theme.white, fontSize: FONT_SIZE.body },
     [label(selected)]: { color: theme.accentText, fontWeight: 'bold' },
     ...dimmed,
@@ -158,7 +188,7 @@ const trackStyle = { position: 'relative', flex: 1, display: 'flex', paddingTop:
 const markStyle = {
   position: 'absolute',
   top: 0,
-  bottom: 18,
+  bottom: -10,
   transform: 'translateX(-50%)',
   display: 'flex',
   flexDirection: 'column',
@@ -166,7 +196,8 @@ const markStyle = {
   pointerEvents: 'none',
   zIndex: 1,
 };
-const lineStyle = { flex: 1, borderLeft: `2px solid ${theme.accentText}` };
+const keyStyle = { position: 'absolute', top: -6, right: -42 };
+const lineStyle = { flex: 1, borderLeft: `2px dotted ${theme.accentText}`, opacity: 0.8 };
 const markTextStyle = { color: theme.accentText, fontSize: FONT_SIZE.small, lineHeight: 1.2, whiteSpace: 'nowrap' };
 
 const bottomBarStyle = {

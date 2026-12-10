@@ -45,19 +45,6 @@ export const markerPathOptions = colour => ({
 /** How far above a marker's centre its hover label sits, in pixels. */
 export const MARKER_TOOLTIP_OFFSET = MARKER_RADIUS;
 
-// The tower is drawn full size from this zoom in, and halves with each zoom level out, as the
-// ground under it does, to no less than a quarter; further out than the last zoom, where the site
-// is a few pixels across, it is not drawn.
-const TOWER_FULL_ZOOM = 17;
-const TOWER_SMALLEST = 0.25;
-const TOWER_LAST_ZOOM = 13;
-
-/** The tower icon's scale at a map zoom: 1 from the full zoom in, halving per level out to a quarter, null once hidden. */
-export function towerScale(zoom) {
-  if (zoom < TOWER_LAST_ZOOM) return null;
-  return Math.max(TOWER_SMALLEST, Math.min(1, 2 ** (zoom - TOWER_FULL_ZOOM)));
-}
-
 /** The scale bar's longest width in pixels. */
 export const SCALE_MAX_WIDTH = 250;
 /** ...and on the phone layout, where it shares the controls row with the basemap and reset buttons. */

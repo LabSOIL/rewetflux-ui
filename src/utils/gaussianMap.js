@@ -137,9 +137,29 @@ function anchored({ n, neighbours }, w) {
  * finite value.
  */
 export function gaussianMap(grid, points, { sigma = MAP_SETTINGS.sigma, weight = MAP_SETTINGS.weight } = {}) {
+  const given = points.filter(p => Number.isFinite(p.value) && Number.isFinite(p.x) && Number.isFinite(p.y));
+  const key = [grid.x0, grid.y0, grid.nx, grid.ny, grid.step, grid.n, sigma, weight, ...given.flatMap(p => [p.x, p.y, p.value])].join(',');
+  const known = fields.get(key);
+  if (known) {
+    // Most recently used last, so the oldest is the first dropped.
+    fields.delete(key);
+    fields.set(key, known);
+    return known;
+  }
+  const field = solveMap(grid, given, sigma, weight);
+  fields.set(key, field);
+  if (fields.size > FIELDS_KEPT) fields.delete(fields.keys().next().value);
+  return field;
+}
+
+// The fields solved, by grid, settings and points: the map and the scene draw the same seasons,
+// and a season visited again is not solved again. The few dozen kept are a few megabytes.
+const FIELDS_KEPT = 48;
+const fields = new Map();
+
+function solveMap(grid, given, sigma, weight) {
   const { n, cells, x0, y0, nx, ny, step } = grid;
   const field = new Float64Array(nx * ny).fill(NaN);
-  const given = points.filter(p => Number.isFinite(p.value) && Number.isFinite(p.x) && Number.isFinite(p.y));
   if (!given.length || !n) return field;
   const east = Float64Array.from(cells, k => x0 + (k % nx) * step);
   const north = Float64Array.from(cells, k => y0 + Math.floor(k / nx) * step);

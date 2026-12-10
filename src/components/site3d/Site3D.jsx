@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { OPENING_VARIABLE, getArea, getOptions, getSeasonalAt, getSeasonalProfiles, getSeasonsWithData, isInterpolated, sliceLayers } from '../../data';
 import { getSurroundings, getTerrain } from '../../data/terrain';
 import { useSelection } from '../../contexts/SelectionContext';
-import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView, zoomFor } from '../../contexts/ViewContext';
+import { DEFAULT_LAYER_SPACING, FLAT_ZOOM, metresPerPixel, useView } from '../../contexts/ViewContext';
 import { PHONE_SCALE_MAX_WIDTH, scaleBar } from '../maps/mapStyle';
 import { theme } from '../../theme';
 import { LAYER_FOR_VARIABLE, PROFILE_TYPE_FOR_DATA, VARIABLE_FOR_LAYER, fieldText, readingText, variableLegend } from '../../utils/colourMap';
@@ -29,8 +29,8 @@ import { signal, useSignal } from './signal';
 import { OPENING_CUT_ANGLE, SiteScene, ZOOM_STEP } from './scene';
 import { terrainModel } from './terrain';
 import { siteField, siteGrid } from '../../utils/gaussianMap';
+import { SEASONS } from '../../utils/seasons';
 import { fieldPoints } from '../maps/fieldImage';
-import { loadTower } from './tower';
 import { basemapCanvas } from './tiles';
 import './Site3D.css';
 
@@ -135,12 +135,42 @@ const cachedCanvas = (layers, bounds, zoom) => {
 // The scene opens on a variable, so ahead of opening the bases are readied as they draw with one.
 const layersOf = (baseId, variableShown = true) => baseLayers(baseId, variableShown);
 
+// The ground's painted fields, by layer, option, season and legend range, the most recent last.
+const GROUND_FIELDS_KEPT = 16;
+const groundFields = new Map();
+
+/**
+ * An interpolated layer's field over a season on the ground inside the outline, as the 2D map
+ * draws it, `{ pixels, valueAt }`, or null when no sensor has a value. Each is painted once.
+ */
+function cachedGroundField(model, layer, option, season, legend) {
+  const key = [layer, option, season, legend.minVal, legend.maxVal].join('|');
+  if (groundFields.has(key)) {
+    const known = groundFields.get(key);
+    groundFields.delete(key);
+    groundFields.set(key, known);
+    return known;
+  }
+  const points = fieldPoints({ sensors: model.sensors }, layer, option, season);
+  let drawn = null;
+  if (points.some(p => Number.isFinite(p.value))) {
+    const field = siteField(model.mapGrid, points);
+    const { toLonLat } = model.terrain.frame;
+    const valueAt = (x, y) => field(...toLonLat(x, y));
+    const colour = colourLookup(value => hexChannels(legend.colorScale(value).hex()), legend.minVal, legend.maxVal);
+    drawn = { pixels: paintField(valueAt, model.coverage, model.grid, colour), valueAt };
+  }
+  groundFields.set(key, drawn);
+  if (groundFields.size > GROUND_FIELDS_KEPT) groundFields.delete(groundFields.keys().next().value);
+  return drawn;
+}
+
 /** The surroundings' Web Mercator bounds, [west, south, east, north], which the map reads to hand over to the scene. */
 export const groundBounds = () => cachedModel().surroundings.terrain.frame.mercatorBounds;
 
 /**
  * The steps that ready the scene ahead of opening it, in order: the site model, each basemap
- * canvas, the opening season's rasters and the tower. Each is cached, so a step run twice, or
+ * canvas and the opening season's rasters. Each is cached, so a step run twice, or
  * after the scene opened, costs nothing, and each is small enough to run in its own idle slot.
  */
 export function prepareSteps(baseId) {
@@ -154,13 +184,10 @@ export function prepareSteps(baseId) {
       const { variable, season, option } = model.opening;
       cachedRasters(model, variable, season, option);
     },
-    () => {
-      loadTower();
-    },
   ];
 }
 
-/** Builds the site model, draws the basemaps the scene opens with and loads the tower, ahead of opening it. */
+/** Builds the site model, draws the basemaps the scene opens with and paints the opening rasters, ahead of opening it. */
 export function prepare(baseId) {
   for (const step of prepareSteps(baseId)) step();
 }
@@ -253,7 +280,7 @@ function HoverTip({ hover, reading, fieldLabel, layer }) {
   const tip = useRef(null);
   useKeptInside(tip, phone, at);
   if (!at) return null;
-  // A point or the tower takes the 2D map's own hover label, above it, so the two views match.
+  // A point takes the 2D map's own hover label, above it, so the two views match.
   if (at.anchor) {
     const value =
       at.kind === 'position' ? reading?.(at.name) : at.kind === 'probe' ? readingText(layer, at.value, at.key) : null;
@@ -366,16 +393,27 @@ export default function Site3D({ areaColour }) {
   // While the scene stands in for the map (the slices off), the ground inside the polygon shows an
   // interpolated variable's field as the 2D map draws it under its points, and reads it on hover.
   const mapLook = !(sliced && view.layers);
-  const groundField = useMemo(() => {
-    if (!layer || !legend || !mapLook || !isInterpolated(variable)) return null;
-    const points = fieldPoints({ sensors: model.sensors }, layer, option, season);
-    if (!points.some(p => Number.isFinite(p.value))) return null;
-    const field = siteField(model.mapGrid, points);
-    const { toLonLat } = model.terrain.frame;
-    const valueAt = (x, y) => field(...toLonLat(x, y));
-    const colour = colourLookup(value => hexChannels(legend.colorScale(value).hex()), legend.minVal, legend.maxVal);
-    return { pixels: paintField(valueAt, model.coverage, model.grid, colour), valueAt };
-  }, [variable, layer, legend, mapLook, model, option, season]);
+  const groundField = useMemo(
+    () => (layer && legend && mapLook && isInterpolated(variable) ? cachedGroundField(model, layer, option, season, legend) : null),
+    [variable, layer, legend, mapLook, model, option, season],
+  );
+  // While the scene is idle, the variable's fields over its other seasons are solved, one season a
+  // slot, so stepping to one draws at once.
+  useEffect(() => {
+    if (!layer || !isInterpolated(variable)) return undefined;
+    const idle = window.requestIdleCallback ?? (run => setTimeout(run, 50));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const ahead = SEASONS.map(s => s.key);
+    let handle = null;
+    const next = () => {
+      const key = ahead.shift();
+      if (key === undefined) return;
+      siteField(model.mapGrid, fieldPoints({ sensors: model.sensors }, layer, option, key));
+      handle = idle(next);
+    };
+    handle = idle(next);
+    return () => cancel(handle);
+  }, [variable, layer, model, option]);
   const fieldLabel = useMemo(
     () => (layer ? value => fieldText(layer, value, option) : null),
     [layer, option],
@@ -435,7 +473,6 @@ export default function Site3D({ areaColour }) {
       spacing: DEFAULT_LAYER_SPACING,
       flat,
       layers: layersOn.current,
-      zoomOf: resolution => zoomFor(resolution, lat),
       // On the phone layout the opening view frames the site between the bars over the scene.
       insets: () => (isPhone() ? phoneInsets(holder.current) : null),
       detail: {
@@ -458,12 +495,7 @@ export default function Site3D({ areaColour }) {
       zoomOut: () => site.nudge({ zoom: ZOOM_STEP }),
       reset: () => site.resetView(),
     });
-    let disposed = false;
-    loadTower().then(geometry => {
-      if (geometry && !disposed) site.setTower(geometry);
-    });
     return () => {
-      disposed = true;
       registerCamera(null);
       compass.set(null);
       site.dispose();

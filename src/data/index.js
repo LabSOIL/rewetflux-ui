@@ -9,8 +9,7 @@ import { SEASONS } from '../utils/seasons';
  *   {
  *     "name": "Site",
  *     "outline": { "type": "Polygon", "coordinates": [...] },
- *     "tower": { "lon": 8.01, "lat": 46.01 },
- *     "locations": [{ "name": "Position 1", "lon": 8.01, "lat": 46.01, "variables": ["co2", "redox"] }],
+ *  *     "locations": [{ "name": "Position 1", "lon": 8.01, "lat": 46.01, "variables": ["co2", "redox"] }],
  *     "values": [{ "location": "Position 1", "variable": "redox", "season": "winter", "option": 15, "value": 120 }]
  *   }
  *
@@ -76,8 +75,6 @@ export function createDataSource(document) {
 
   return {
     getArea: () => area,
-    // The tower's position as [lon, lat], or null when the document gives none.
-    getTower: () => (document.tower ? [document.tower.lon, document.tower.lat] : null),
     getSeasonalAt: seasonalAt,
     // The keys of the seasons with a value of a variable, at an option or, without one, at any.
     getSeasonsWithData: (variable, option = null) =>
@@ -92,7 +89,6 @@ export function createDataSource(document) {
 const source = createDataSource(site);
 
 export const getArea = source.getArea;
-export const getTower = source.getTower;
 export const getSeasonalAt = source.getSeasonalAt;
 export const getSeasonsWithData = source.getSeasonsWithData;
 export const getSeasonalProfiles = source.getSeasonalProfiles;

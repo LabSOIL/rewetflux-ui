@@ -3,8 +3,6 @@ import {
   bearing,
   cutLine,
   densifyRing,
-  innerLonLat,
-  innerPoint,
   insideRing,
   labelCorner,
   localFrame,
@@ -55,28 +53,6 @@ describe('rings', () => {
 
   it('finds the centre of the bounding box', () => {
     expect(ringCentre([[0, 0], [10, 2], [4, 8]])).toEqual([5, 4]);
-  });
-
-  it('takes the centre as the inner point when it lies inside', () => {
-    expect(innerPoint(ring)).toEqual([5, 5]);
-  });
-
-  it('moves the inner point into the ring when the centre falls outside it', () => {
-    // A U open to the north: the centre (5, 5) lies in the gap between the arms.
-    const u = [[0, 0], [10, 0], [10, 10], [7, 10], [7, 3], [3, 3], [3, 10], [0, 10]];
-    const point = innerPoint(u);
-    expect(insideRing(point, u)).toBe(true);
-    expect(point[1]).toBe(5);
-    expect(point[0]).toBeCloseTo(1.5);
-  });
-
-  it("gives the inner point in longitude and latitude, the same point the local frame's ring has", () => {
-    const u = [[7.0, 46.0], [7.002, 46.0], [7.002, 46.002], [7.0014, 46.002], [7.0014, 46.0006], [7.0006, 46.0006], [7.0006, 46.002], [7.0, 46.002]];
-    const frame = localFrame([7.0, 46.0, 7.002, 46.002]);
-    const [e, n] = frame.toLocal(...innerLonLat(u));
-    const [ie, inn] = innerPoint(u.map(([lon, lat]) => frame.toLocal(lon, lat)));
-    expect(e).toBeCloseTo(ie, 6);
-    expect(n).toBeCloseTo(inn, 6);
   });
 });
 

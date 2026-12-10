@@ -1,3 +1,31 @@
+/* The key to the season stops' rings, at the bar's corner: teal with data, grey without. */
+.season-key {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: var(--font-size-small);
+    line-height: 1;
+    color: var(--muted);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.season-ring {
+    width: 9px;
+    height: 9px;
+    box-sizing: border-box;
+    border: 2px solid var(--active);
+    border-radius: 50%;
+}
+
+.season-ring.has-data {
+    border-color: var(--accent);
+}
+
+.season-key .season-ring:not(:first-child) {
+    margin-left: 6px;
+}
+
 /* Phones: the season bar along the foot of the screen (`--season-height` tall, set on .App, over
    the safe area), stepped by a tap or a drag on its stops or by the buttons at its ends. */
 @media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
@@ -83,14 +111,24 @@
         top: 2px;
         bottom: 2px;
         width: 0;
-        border-left: 2px solid var(--accent-text);
+        border-left: 2px dotted var(--accent-text);
+        opacity: 0.8;
         transform: translateX(-1px);
         pointer-events: none;
     }
 
+    /* The re-wetting note, and the key on a line of its own below it: upright, the two do not fit side by side. */
     .season-notes {
         position: relative;
-        height: 14px;
+        height: 28px;
+    }
+
+    .season-key-phone {
+        position: absolute;
+        top: 14px;
+        right: 0;
+        line-height: 14px;
+        font-size: var(--font-size-tiny);
     }
 
     .season-rewetting {
@@ -111,5 +149,16 @@
             padding: 0 4px var(--safe-bottom);
             border-radius: var(--radius) var(--radius) 0 0;
         }
+    }
+}
+
+/* A phone held sideways has the width for the key beside the re-wetting note, on one line. */
+@media (max-height: 500px) and (pointer: coarse) {
+    .season-notes {
+        height: 14px;
+    }
+
+    .season-key-phone {
+        top: 0;
     }
 }
